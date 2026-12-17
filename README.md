@@ -1,146 +1,160 @@
-# Agent Harness for Enterprise: Engineering the Runtime for Reliable AI Agents
+# Agent Harness Engineering
 
-A **one-day, hands-on coding workshop** that teaches how to build, optimize, and
-operationalize AI agents with the open-source **[Microsoft Agent
-Framework](https://github.com/microsoft/agent-framework)** (Python).
+### Engineering the Runtime for Reliable AI Agents
 
-It's **code-first** and **provider-agnostic**: every lab runs on Azure AI Foundry,
-OpenAI, Azure OpenAI, Anthropic, Ollama, AWS Bedrock, or Google Gemini — you change
-**one environment variable**, not your code.
+An engineering-focused project exploring how to build, structure, evaluate, and operationalize reliable AI agents using the **Microsoft Agent Framework** and Python.
 
-> 📖 **Workshop site:** <https://monuminu.github.io/Cypher-workshop26/>
-> *(published from `docs/` via GitHub Pages — see below to enable it)*
+This repository contains hands-on implementations, experiments, and learning modules developed through the IIT Bombay Agentic AI workshop (2026), with ongoing independent development and extensions.
+
+**Project status:** In active development · Approximately 40% complete
 
 ---
 
-## What you'll build
+## Overview
 
-Watch the instructor's **[opening app demo](opening-demo/README.md)** on their laptop:
-a basic agent and a harness-equipped agent tackle the same task side by side.
-This preview shows the capabilities you will build and inspect throughout the workshop.
-Participants do not need to run the demo; begin the hands-on labs with
-**[M1 · Your First Agent](docs/modules/01-first-agent.ipynb)**.
+Building an AI agent involves more than connecting an LLM to a prompt. Reliable agent systems require structured execution, tool integration, context management, memory, orchestration, evaluation, and observability.
 
-Starting from a single LLM call, you assemble a complete **agent harness** —
-tools, memory, planning, multi-agent orchestration, evaluation, and observability.
+This project explores the engineering foundations behind those systems, progressing from basic agent execution to more advanced agent architectures.
 
-| Module | Concept |
-|:--|:--|
-| **M1 · Your First Agent** | the agent loop, streaming, optional tracing |
-| **M2 · Tools & Function Calling** | `@tool`, the tool loop, MCP servers, approvals |
-| **M3 · Context Engineering** | sessions, memory, skills, compaction |
-| **M4 · The Agent Harness** ★ | `create_harness_agent` — batteries included |
-| **M5 · Multi-Agent Orchestration** | agents-as-nodes workflows, executors + edges |
-| **M6 · Evaluating & Optimizing** | golden datasets, ground truth, custom checks, CI gates |
-| **M7 · Operationalizing** | middleware, custom spans (tracing starts in M1) |
-| **M8 · Capstone & Hosting** | combine everything; A2A, Functions, containers |
+## Core Learning Areas
 
-The labs live in [`docs/modules/`](docs/modules/) as Jupyter notebooks and double
-as the site's pages.
+| Module | Engineering Focus |
+|---|---|
+| 01 | First Agent — Agent loops and streaming |
+| 02 | Tools — Function calling and MCP |
+| 03 | Context Engineering — Sessions and memory |
+| 04 | Agent Harness — Structured agent execution |
+| 05 | Multi-Agent Orchestration |
+| 06 | Agent Evaluation and Optimization |
+| 07 | Operationalization and Observability |
+| 08 | Capstone and Hosting |
 
-The two **Cypher 2026 presentation decks** are available in [`slides/`](slides/README.md).
+## Technology Stack
 
----
+- **Language:** Python 3.12
+- **Agent Framework:** Microsoft Agent Framework
+- **AI Providers:** Azure AI Foundry, OpenAI, Azure OpenAI, Anthropic, Ollama, AWS Bedrock, Google Gemini
+- **Development:** Jupyter Notebook
+- **Agent Integration:** MCP
+- **Documentation:** MkDocs
+- **Evaluation:** Custom evaluation workflows
+- **CI/CD:** GitHub Actions
 
-## Quick start
+## Architecture
+
+The project explores a modular agent-engineering workflow:
+
+1. Model connectivity and configuration
+2. Agent initialization and execution
+3. Tool integration and function calling
+4. Context and memory management
+5. Agent orchestration
+6. Evaluation and optimization
+7. Observability and deployment
+
+The provider configuration is designed to support multiple model backends without requiring the entire application to be rewritten.
+
+## Repository Structure
+
+```text
+Agent-Harness-Engineering/
+│
+├── docs/
+│   └── modules/
+│       ├── 01-first-agent.ipynb
+│       ├── 02-tools.ipynb
+│       ├── 03-context-engineering.ipynb
+│       ├── 04-agent-harness.ipynb
+│       └── agent-file-memory/
+│
+├── eval/
+├── opening-demo/
+├── scripts/
+├── skills/
+├── slides/
+├── tests/
+├── workshop_utils/
+│
+├── .github/
+├── .env.example
+├── pyproject.toml
+├── mkdocs.yml
+└── README.md
+```
+
+## Getting Started
+
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/monuminu/Cypher-workshop26.git
-cd Cypher-workshop26
+git clone https://github.com/stds9308Rohan/Agent-Harness-Engineering.git
+cd Agent-Harness-Engineering
+```
 
-# create an environment and install (uv recommended)
+### 2. Create a Python environment
+
+```bash
 uv venv --python 3.12 .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+```
+
+Activate on Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
+
+```bash
 uv pip install -e ".[docs]"
-
-# register the notebook kernel
-python -m ipykernel install --user --name cypher-workshop26 --display-name "Cypher 2026 Workshop"
-
-# pick a model backend
-cp .env.example .env                 # then edit MODEL_PROVIDER + that provider's vars
-az login                             # only for the foundry / azure-openai backends
 ```
 
-Then open `docs/modules/01-first-agent.ipynb` and select the **Cypher 2026 Workshop**
-kernel. Full instructions: **[docs/setup.md](docs/setup.md)**.
+### 4. Configure environment variables
 
-> **Why pinned packages?** The labs use `create_harness_agent`, which ships in
-> Agent Framework **core 1.13.0**. We pin each subpackage to its own latest stable
-> — they version independently, so foundry and openai trail core rather than
-> sharing its number — instead of the `agent-framework` meta-package (which pulls
-> pre-release-only deps and can fail to resolve). See [`pyproject.toml`](pyproject.toml).
-
----
-
-## Repo layout
-
-```
-.
-├── docs/                       # MkDocs site (also the workshop content)
-│   ├── index.md  setup.md  concepts.md
-│   ├── assets/                 # generated architecture diagrams
-│   └── modules/                # the 8 lab notebooks
-├── opening-demo/               # presenter-only local HTML / FastAPI demo
-├── workshop_utils/clients.py   # get_chat_client() — the provider switcher
-├── scripts/                    # notebook generators (gen_mN.py) + verify_notebooks.py
-├── mkdocs.yml                  # site config (Material + mkdocs-jupyter)
-├── pyproject.toml              # pinned deps + provider extras
-├── .env.example                # all provider environment variables
-└── .github/workflows/deploy-docs.yml   # build + deploy to GitHub Pages
+```powershell
+Copy-Item .env.example .env
 ```
 
----
+Configure the required model provider and credentials in `.env`.
 
-## Verify the labs still run
+**Important:** Never commit API keys, credentials, or private environment files.
 
-Before a workshop — and after any dependency bump — execute all eight notebooks
-against a live model:
+### 5. Launch the documentation site
 
 ```bash
-python scripts/verify_notebooks.py --model gpt-4o   # all 8
-python scripts/verify_notebooks.py --only 05 06     # just these
+mkdocs serve
 ```
 
-It executes each notebook **in memory**, so the committed `.ipynb` files stay
-output-free, and it checks that each lab still *makes its point* — not merely
-that no cell raised. M6's "vague vs improved agent" demo, for instance, once ran
-green while both agents scored identically, teaching nothing. Exits non-zero on
-any failure, so it works as a pre-flight gate.
+Open `http://127.0.0.1:8000` in your browser.
+
+For notebook-based development, open the relevant notebook inside `docs/modules/`.
+
+Refer to the repository's setup documentation for provider-specific configuration.
+
+## Development Roadmap
+
+- [x] Repository setup and GitHub publication
+- [x] Initial agent implementation modules
+- [x] Tool integration learning modules
+- [x] Context engineering modules
+- [x] Initial agent harness module
+- [ ] Advanced multi-agent orchestration
+- [ ] Agent evaluation and optimization
+- [ ] Production-oriented observability
+- [ ] Capstone integration and deployment
+
+*Roadmap reflects the current development plan and will be updated as implementation progresses.*
+
+## Project Background
+
+Developed as part of the **IIT Bombay Agentic AI Workshop 2026**, with continued independent exploration of agent harness engineering, reliable AI systems, and multi-agent architectures.
+
+The original workshop material and its authors are acknowledged as the foundation of this project.
+
+**Original workshop:** [Cypher Workshop 2026](https://github.com/monuminu/Cypher-workshop26)
 
 ---
 
-## Build the site locally
+**Author:** Rohan Naik  
+**GitHub:** [@stds9308Rohan](https://github.com/stds9308Rohan)
 
-```bash
-mkdocs serve            # http://127.0.0.1:8000
-mkdocs build --strict   # production build into ./site
-```
-
-## Publish to GitHub Pages
-
-The included workflow ([`.github/workflows/deploy-docs.yml`](.github/workflows/deploy-docs.yml))
-builds and deploys on every push to `main`. **One-time setup:** in the repo's
-**Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
-The site then appears at `https://monuminu.github.io/Cypher-workshop26/`.
-
----
-
-## Provider support
-
-| `MODEL_PROVIDER` | Install |
-|:--|:--|
-| `foundry` *(default)*, `openai`, `azure-openai`, `gemini` | included |
-| `anthropic` | `uv pip install -e ".[anthropic]"` |
-| `ollama` | `uv pip install -e ".[ollama]"` |
-| `bedrock` | `uv pip install -e ".[bedrock]"` |
-
-Gemini has no native Agent Framework client; it's reached through its
-OpenAI-compatible endpoint.
-
----
-
-## Credits
-
-Built on samples from
-[microsoft/agent-framework](https://github.com/microsoft/agent-framework).
-Licensed under MIT.
