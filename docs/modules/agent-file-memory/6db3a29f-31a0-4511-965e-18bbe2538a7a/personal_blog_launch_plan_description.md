@@ -1,0 +1,1 @@
+Three-step plan for launching the user's personal blog; no execution started.
