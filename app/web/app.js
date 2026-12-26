@@ -29,13 +29,20 @@ async function apiJson(url, options = {}) {
   return res.json();
 }
 
+function renderMetrics(pairs) {
+  return `<div class="metrics">${pairs
+    .map(([k, v, cls = ""]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
+    .join("")}</div>`;
+}
+
 function renderWaterfall(trace) {
   if (!trace || !trace.spans || !trace.spans.length) return "";
   const maxEnd = Math.max(trace.total_duration_ms || 1, 1);
-  const rows = trace.spans.map((s) => {
-    const left = Math.min((s.start_ms / maxEnd) * 100, 96);
-    const width = Math.max((s.duration_ms / maxEnd) * 100, 2);
-    return `
+  const rows = trace.spans
+    .map((s) => {
+      const left = Math.min((s.start_ms / maxEnd) * 100, 96);
+      const width = Math.max((s.duration_ms / maxEnd) * 100, 2);
+      return `
       <div class="wf-row">
         <div class="wf-label" title="${esc(s.name)}">${esc(s.name)}</div>
         <div class="wf-track">
@@ -43,28 +50,31 @@ function renderWaterfall(trace) {
         </div>
         <div class="wf-dur">${s.duration_ms.toFixed(1)} ms</div>
       </div>`;
-  }).join("");
+    })
+    .join("");
   return `
-    <div class="card">
-      <h3>Trace Waterfall <span class="muted small">(${esc(trace.trace_id)} · ${trace.span_count} spans · ${trace.total_duration_ms.toFixed(1)} ms)</span></h3>
+    <div class="lane b">
+      <div class="lane-head">
+        <h3>Trace waterfall</h3>
+        <span class="stack"><code>${esc(trace.trace_id)}</code> · ${trace.span_count} spans · ${trace.total_duration_ms.toFixed(1)} ms</span>
+      </div>
       <div class="waterfall">${rows}</div>
     </div>`;
 }
 
 function renderUsage(usage) {
   if (!usage) return "";
-  return `
-    <div class="chip-row">
-      <span class="chip">model_calls: ${usage.model_calls}</span>
-      <span class="chip">input_tokens: ${usage.input_tokens}</span>
-      <span class="chip">output_tokens: ${usage.output_tokens}</span>
-      <span class="chip">total_tokens: ${usage.total_tokens}</span>
-      <span class="chip">est_cost: $${usage.estimated_cost_usd.toFixed(5)}</span>
-    </div>`;
+  return renderMetrics([
+    ["Model calls", usage.model_calls, "b"],
+    ["Input tokens", usage.input_tokens],
+    ["Output tokens", usage.output_tokens],
+    ["Total tokens", usage.total_tokens, "b"],
+    ["Est. cost", `$${usage.estimated_cost_usd.toFixed(5)}`, "a"],
+  ]);
 }
 
 function switchTab(tab) {
-  $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $$("#nav .persona").forEach((b) => b.setAttribute("aria-checked", b.dataset.tab === tab ? "true" : "false"));
   $$(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
 }
 
@@ -74,95 +84,146 @@ async function loadOverview() {
 
   $("#modeDot").classList.toggle("live", data.live_configured);
   $("#modeLabel").textContent = data.live_configured
-    ? `Live provider: ${data.provider}`
-    : "Local Demo Mode (0 API keys)";
-  $("#completionPct").textContent = `${data.completion_pct}%`;
+    ? `Live: ${data.provider}`
+    : "Demo mode (0 API keys)";
 
   $("#overviewKpis").innerHTML = [
-    ["Modules Completed", `${data.modules.length} / ${data.modules.length}`],
-    ["MCP Tools Exposed", data.mcp_tools.length],
-    ["Skills Discovered", data.skills.length],
-    ["Memory Entries", data.memory.length],
-    ["Contoso Orders", data.catalog_orders_count],
-    ["A2A Skills", data.a2a_card.skills.length],
-  ].map(([lbl, val]) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`).join("");
+    ["Modules", "M1–M4 base", "a"],
+    ["Orchestration", "Single loop", ""],
+    ["Memory", "None", "bad"],
+    ["Eval Gate", "Manual", ""],
+  ]
+    .map(([k, v, cls]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
+    .join("");
 
-  $("#moduleGrid").innerHTML = data.modules.map((m) => `
-    <div class="mod-card">
+  $("#overviewHarnessKpis").innerHTML = [
+    ["Completion", `${data.completion_pct}%`, "good"],
+    ["Modules", `${data.modules.length} / ${data.modules.length}`, "b"],
+    ["MCP Tools", data.mcp_tools.length, "b"],
+    ["Skills", data.skills.length, ""],
+    ["A2A Skills", data.a2a_card.skills.length, "a"],
+  ]
+    .map(([k, v, cls]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
+    .join("");
+
+  $("#moduleGrid").innerHTML = data.modules
+    .map((m, i) => `
+    <div class="mod-card ${i < 4 ? "baseline" : ""}">
       <div class="mod-top">
         <span class="mod-id">${esc(m.id)}</span>
-        <span class="pill ok">complete</span>
+        <span class="badge good">complete</span>
       </div>
       <div class="mod-title">${esc(m.title)}</div>
-      <div class="muted small">${esc(m.focus)}</div>
+      <div class="mod-desc">${esc(m.focus)}</div>
       <div class="mod-file">${esc(m.file)}</div>
-    </div>`).join("");
+    </div>`)
+    .join("");
 
-  // Populate skills & memory in Capstone tab
-  $("#skillsList").innerHTML = data.skills.map((s) => `
-    <div class="skill-item">
-      <strong>${esc(s.name)}</strong>
-      <div class="muted small">${esc(s.description)}</div>
+  $("#skillsList").innerHTML = data.skills
+    .map((s) => `
+    <div class="item-box">
+      <strong style="color:var(--b)">${esc(s.name)}</strong>
+      <div class="mod-desc">${esc(s.description)}</div>
       <div class="mod-file">${esc(s.path)} ${s.scripts.length ? `· scripts: ${esc(s.scripts.join(", "))}` : ""}</div>
-    </div>`).join("") || `<p class="muted">No skills found.</p>`;
+    </div>`)
+    .join("") || `<p class="legend">No skills found.</p>`;
 
-  $("#memoryList").innerHTML = data.memory.map((m) => `
-    <div class="mem-item">
+  $("#memoryList").innerHTML = data.memory
+    .map((m) => `
+    <div class="item-box">
       <div class="mod-file">${esc(m.file)}</div>
       <pre class="code-box">${esc(m.content)}</pre>
-    </div>`).join("") || `<p class="muted">No memory files found.</p>`;
+    </div>`)
+    .join("") || `<p class="legend">No memory files found.</p>`;
 
-  // Tool tester dropdown
-  $("#toolSelect").innerHTML = data.mcp_tools.map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join("");
+  $("#toolSelect").innerHTML = data.mcp_tools
+    .map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`)
+    .join("");
   if (data.mcp_tools.length) {
     const first = data.mcp_tools[0].name;
     $("#toolArgs").value = JSON.stringify(state.toolDefaults[first] || {}, null, 2);
   }
 
-  // Recordings dropdown
   const recSel = $("#raceSelect");
   if (data.recordings.length) {
-    recSel.innerHTML = data.recordings.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.persona)})</option>`).join("");
+    recSel.innerHTML = data.recordings
+      .map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.persona)})</option>`)
+      .join("");
     await loadRace(data.recordings[0].name);
   } else {
-    $("#raceContent").innerHTML = `<div class="card"><p class="muted">No recordings found in opening-demo/recordings/.</p></div>`;
+    $("#raceContent").innerHTML = `<div class="lane a"><p class="legend">No recordings found in opening-demo/recordings/.</p></div>`;
   }
 }
 
 async function loadRace(name) {
   const data = await apiJson(`/api/race/summary/${encodeURIComponent(name)}`);
   if (data.error) {
-    $("#raceContent").innerHTML = `<div class="card">${esc(data.error)}</div>`;
+    $("#raceContent").innerHTML = `<div class="lane a">${esc(data.error)}</div>`;
     return;
   }
-  const renderSide = (key, title) => {
+  const renderSide = (key, title, laneCls, stack, off) => {
     const s = data.sides[key];
-    const filesHtml = (s.files || []).map((f) =>
-      s.workspace ? `<a class="dl-link" href="/out/${encodeURIComponent(s.workspace)}/${encodeURIComponent(f)}" target="_blank">${esc(f)}</a>` : `<span class="chip">${esc(f)}</span>`
-    ).join("");
-    const todosHtml = (s.todos || []).slice(0, 8).map((t) =>
-      `<li>${t.is_complete ? "✓" : "○"} ${esc(t.title || t)}</li>`
-    ).join("");
-    const tl = (s.timeline || []).slice(0, 14).map((e) =>
-      `<tr><td class="muted">${e.t}s</td><td><code>${esc(e.type)}</code></td><td>${esc(String(e.label || "").slice(0, 60))}</td></tr>`
-    ).join("");
-    return `
-      <div class="card">
-        <h3>${title} <span class="pill ${s.submitted ? "ok" : "warn"}">${s.submitted ? "submitted" : "partial"}</span></h3>
-        <div class="chip-row">
-          <span class="chip">time: ${s.seconds}s</span>
-          <span class="chip">tool_calls: ${s.tool_call_count}</span>
-          <span class="chip">skills: ${s.skills_events.length}</span>
-          <span class="chip">compactions: ${s.compactions}</span>
-          <span class="chip">verify_loops: ${s.loop_events.length}</span>
-          <span class="chip">speakers: ${s.researched.length}</span>
+    const filesHtml = (s.files || [])
+      .map((f) =>
+        s.workspace
+          ? `<a class="dl-link" href="/out/${encodeURIComponent(s.workspace)}/${encodeURIComponent(f)}" target="_blank">${esc(f)}</a>`
+          : `<span class="chip">${esc(f)}</span>`
+      )
+      .join("");
+    const todosHtml = (s.todos || []).length
+      ? `
+      <div class="harness-side">
+        <div class="todos">
+          <h3>Todo list <span class="count">(${s.todos.filter((t) => t.is_complete).length}/${s.todos.length})</span></h3>
+          <ul>${s.todos.slice(0, 8).map((t) => `<li class="${t.is_complete ? "done" : ""}">${esc(t.title || t)}</li>`).join("")}</ul>
         </div>
-        ${filesHtml ? `<div style="margin:8px 0">${filesHtml}</div>` : ""}
-        ${todosHtml ? `<ul class="small" style="padding-left:18px;margin:8px 0">${todosHtml}</ul>` : ""}
-        <table><thead><tr><th>t</th><th>Event</th><th>Detail</th></tr></thead><tbody>${tl}</tbody></table>
+        <div class="scout">
+          <h3>SpeakerScout</h3>
+          <ul>${(s.researched.length ? s.researched : ["None"]).map((sp) => `<li>${esc(sp)}</li>`).join("")}</ul>
+        </div>
+        <div class="loop">
+          <h3>Verify loop</h3>
+          <p class="loopn">${s.loop_events.length}</p>
+          <p class="loopr">completion checks</p>
+        </div>
+      </div>`
+      : "";
+    const tl = (s.timeline || [])
+      .slice(0, 14)
+      .map(
+        (e) =>
+          `<tr><td style="color:var(--muted)"><code>${e.t}s</code></td><td><code>${esc(e.type)}</code></td><td>${esc(String(e.label || "").slice(0, 64))}</td></tr>`
+      )
+      .join("");
+    return `
+      <div class="lane ${laneCls}">
+        <div class="lane-head">
+          <h2>${title}</h2>
+          <p class="stack"><code>${stack}</code></p>
+        </div>
+        ${renderMetrics([
+          ["Elapsed", `${s.seconds}s`, laneCls],
+          ["Tool calls", s.tool_call_count],
+          ["Skills", s.skills_events.length],
+          ["Compactions", s.compactions],
+          ["Speakers", s.researched.length],
+        ])}
+        <ul class="pillars ${off ? "off" : ""}">
+          <li class="${!off && s.todos.length ? "on" : ""}">Plan</li>
+          <li class="${!off && s.memory_events.length ? "on" : ""}">Memory</li>
+          <li class="${!off && s.compactions ? "on" : ""}">Compaction</li>
+          <li class="${!off && s.skills_events.length ? "on" : ""}">Skills</li>
+          <li class="${!off && s.researched.length ? "on" : ""}">Background agent</li>
+          <li class="${!off && s.loop_events.length ? "on" : ""}">Verify loop</li>
+        </ul>
+        ${todosHtml}
+        ${filesHtml ? `<div style="margin:6px 0 10px">${filesHtml}</div>` : ""}
+        <table class="checks"><thead><tr><th>t</th><th>Event</th><th>Detail</th></tr></thead><tbody>${tl}</tbody></table>
       </div>`;
   };
-  $("#raceContent").innerHTML = renderSide("baseline", "Plain Agent") + renderSide("harness", "Agent Harness");
+  $("#raceContent").innerHTML =
+    renderSide("baseline", "Plain agent", "a", "Agent(client, instructions, tools)", true) +
+    renderSide("harness", "Agent harness", "b", "create_harness_agent(client, …, tools)", false);
 }
 
 async function runOrchestration() {
@@ -171,24 +232,34 @@ async function runOrchestration() {
   const approved = $("#hitlApproved").value === "true";
   const btn = $("#runOrchBtn");
   btn.disabled = true;
-  $("#orchResult").innerHTML = `<div class="card muted">Running ${esc(pattern)}…</div>`;
+  $("#orchResult").innerHTML = `<div class="lane b"><p class="legend">Running <code>${esc(pattern)}</code>…</p></div>`;
   try {
     const res = await apiJson(`/api/orchestration/${encodeURIComponent(pattern)}`, {
       method: "POST",
       body: JSON.stringify({ prompt, approved }),
     });
-    const stepsHtml = (res.steps || []).map((st) => `
-      <div class="step">
-        <div class="step-agent">${esc(st.agent)}</div>
-        <p class="step-text">${esc(st.text)}</p>
-      </div>`).join("");
+    const stepsHtml = (res.steps || [])
+      .map(
+        (st, i) => `
+      <li class="${i % 2 === 1 ? "a" : ""}">
+        <div class="who">${esc(st.agent)}</div>
+        <p class="say">${esc(st.text)}</p>
+      </li>`
+      )
+      .join("");
     $("#orchResult").innerHTML = `
-      <div class="card">
-        <h3>Result: <code>${esc(res.pattern)}</code> <span class="pill ok">${esc(res.final_state)}</span> <span class="pill">${esc(res.mode)}</span></h3>
-        ${res.routed_to ? `<p class="small">Routed to specialist: <strong>${esc(res.routed_to)}</strong></p>` : ""}
-        ${res.checkpoints_saved !== undefined ? `<p class="small">Checkpoints saved in memory storage: <strong>${res.checkpoints_saved}</strong></p>` : ""}
+      <div class="lane b">
+        <div class="lane-head">
+          <h3>Result: <code>${esc(res.pattern)}</code></h3>
+          <div>
+            <span class="badge good">${esc(res.final_state)}</span>
+            <span class="badge a">${esc(res.mode)}</span>
+          </div>
+        </div>
+        ${res.routed_to ? `<p class="legend">Routed to specialist: <strong style="color:var(--b)">${esc(res.routed_to)}</strong></p>` : ""}
+        ${res.checkpoints_saved !== undefined ? `<p class="legend">Checkpoints saved: <strong style="color:var(--b)">${res.checkpoints_saved}</strong></p>` : ""}
         ${renderUsage(res.usage)}
-        <div class="step-list">${stepsHtml}</div>
+        <ol class="trace-list">${stepsHtml}</ol>
       </div>
       ${renderWaterfall(res.trace)}`;
   } finally {
@@ -200,7 +271,7 @@ async function runEval() {
   const include_extended = $("#evalExtended").checked;
   const btn = $("#runEvalBtn");
   btn.disabled = true;
-  $("#evalResult").innerHTML = `<div class="card muted">Running Contoso Retail evaluation suite…</div>`;
+  $("#evalResult").innerHTML = `<div class="lane b"><p class="legend">Running Contoso Retail evaluation suite…</p></div>`;
   try {
     const res = await apiJson("/api/eval", {
       method: "POST",
@@ -209,35 +280,45 @@ async function runEval() {
     const g = res.golden;
     const b = res.comparison.before_vague;
     const a = res.comparison.after_improved;
-    const checksRows = Object.entries(g.per_evaluator).map(([k, v]) => `
-      <tr><td><code>${esc(k)}</code></td><td>${v.passed}</td><td>${v.failed}</td><td><span class="pill ${v.failed === 0 ? "ok" : "err"}">${v.failed === 0 ? "PASS" : "FAIL"}</span></td></tr>`).join("");
-    const caseRows = g.items.map((it) => `
+    const checksRows = Object.entries(g.per_evaluator)
+      .map(
+        ([k, v]) => `
+      <tr><td><code>${esc(k)}</code></td><td>${v.passed}</td><td>${v.failed}</td><td><span class="badge ${v.failed === 0 ? "good" : "bad"}">${v.failed === 0 ? "PASS" : "FAIL"}</span></td></tr>`
+      )
+      .join("");
+    const caseRows = g.items
+      .map(
+        (it) => `
       <tr>
         <td>${esc(it.query)}</td>
-        <td><span class="pill ${it.status === "pass" ? "ok" : "err"}">${esc(it.status)}</span></td>
-        <td class="small">${it.scores.map((s) => `${esc(s.name)}=${s.passed ? "PASS" : "FAIL"}`).join(" · ")}</td>
-      </tr>`).join("");
+        <td><span class="${it.status === "pass" ? "pass" : "fail"}">${it.status === "pass" ? "✓ pass" : "✗ fail"}</span></td>
+        <td style="color:var(--muted);font-size:.82rem">${it.scores.map((s) => `${esc(s.name)}=${s.passed ? "PASS" : "FAIL"}`).join(" · ")}</td>
+      </tr>`
+      )
+      .join("");
     $("#evalResult").innerHTML = `
-      <div class="kpi-grid" style="margin-bottom:14px">
-        <div class="kpi"><div class="lbl">CI Quality Gate</div><div class="val" style="color:${res.ci_gate_passed ? "var(--ok)" : "var(--err)"}">${res.ci_gate_passed ? "PASSED" : "FAILED"}</div></div>
-        <div class="kpi"><div class="lbl">Golden Set (Strict)</div><div class="val">${g.passed} / ${g.total}</div></div>
-        <div class="kpi"><div class="lbl">Naive Word Overlap</div><div class="val">${res.naive_overlap.passed} / ${res.naive_overlap.total}</div></div>
-        <div class="kpi"><div class="lbl">BEFORE (vague)</div><div class="val" style="color:var(--err)">${b.passed} / ${b.total}</div></div>
-        <div class="kpi"><div class="lbl">AFTER (improved)</div><div class="val" style="color:var(--ok)">${a.passed} / ${a.total}</div></div>
+      <div class="lane b">
+        ${renderMetrics([
+          ["CI Gate", res.ci_gate_passed ? "PASSED" : "FAILED", res.ci_gate_passed ? "good" : "bad"],
+          ["Golden Set", `${g.passed} / ${g.total}`, "b"],
+          ["Naive Overlap", `${res.naive_overlap.passed} / ${res.naive_overlap.total}`, "a"],
+          ["BEFORE (vague)", `${b.passed} / ${b.total}`, "bad"],
+          ["AFTER (improved)", `${a.passed} / ${a.total}`, "good"],
+        ])}
       </div>
-      <div class="card-grid two">
-        <div class="card">
-          <h3>Per-Check Breakdown</h3>
-          <table><thead><tr><th>Evaluator</th><th>Passed</th><th>Failed</th><th>Status</th></tr></thead><tbody>${checksRows}</tbody></table>
+      <div class="lanes">
+        <div class="lane b">
+          <h3>Per-check breakdown</h3>
+          <table class="checks"><thead><tr><th>Evaluator</th><th>Passed</th><th>Failed</th><th>Status</th></tr></thead><tbody>${checksRows}</tbody></table>
         </div>
-        <div class="card">
-          <h3>Refusal Case (CR-9999)</h3>
-          ${res.refusal_case ? `<p class="small"><span class="pill ok">${esc(res.refusal_case.status)}</span> ${esc(res.refusal_case.query)}</p><p class="step-text">${esc(res.refusal_case.response)}</p>` : ""}
+        <div class="lane a">
+          <h3>Refusal case (CR-9999)</h3>
+          ${res.refusal_case ? `<p class="legend"><span class="badge good">${esc(res.refusal_case.status)}</span> ${esc(res.refusal_case.query)}</p><div class="note-box">${esc(res.refusal_case.response)}</div>` : ""}
         </div>
       </div>
-      <div class="card">
-        <h3>Golden Cases (${res.cases_count} total · policy ${esc(res.policy_id)} · as_of ${esc(res.as_of)})</h3>
-        <table><thead><tr><th>Customer Query</th><th>Status</th><th>Checks</th></tr></thead><tbody>${caseRows}</tbody></table>
+      <div class="lane b">
+        <h3>Golden cases (${res.cases_count} total · policy <code>${esc(res.policy_id)}</code> · as_of <code>${esc(res.as_of)}</code>)</h3>
+        <table class="checks"><thead><tr><th>Customer Query</th><th>Status</th><th>Checks</th></tr></thead><tbody>${caseRows}</tbody></table>
       </div>`;
   } finally {
     btn.disabled = false;
@@ -255,19 +336,22 @@ async function runGuard() {
       body: JSON.stringify({ message, guard_mode }),
     });
     const ev = (res.guard_events || [])[0] || {};
-    const badgeClass = ev.action === "blocked" ? "err" : ev.action === "redacted" ? "warn" : "ok";
+    const badgeCls = ev.action === "blocked" ? "bad" : ev.action === "redacted" ? "a" : "good";
     $("#guardResult").innerHTML = `
-      <div class="card">
-        <h3>Guardrail Result <span class="pill ${badgeClass}">${esc(ev.action || "passed")}</span></h3>
+      <div class="lane ${ev.action === "blocked" ? "a" : "b"}">
+        <div class="lane-head">
+          <h3>Guardrail decision</h3>
+          <span class="badge ${badgeCls}">${esc(ev.action || "passed")}</span>
+        </div>
         <div class="chip-row">
           <span class="chip">mode: ${esc(res.guard_mode)}</span>
           <span class="chip">findings: ${esc((ev.findings || []).join(", ") || "none")}</span>
         </div>
         ${renderUsage(res.usage)}
-        <div class="step-list">
-          <div class="step"><div class="step-agent">Sanitized Input Sent to Model</div><p class="step-text">${esc(ev.sanitized_preview)}</p></div>
-          <div class="step"><div class="step-agent">Agent Output</div><p class="step-text">${esc(res.output)}</p></div>
-        </div>
+        <ol class="trace-list">
+          <li class="a"><div class="who">sanitized_input</div><p class="say">${esc(ev.sanitized_preview)}</p></li>
+          <li><div class="who">agent_output</div><p class="say">${esc(res.output)}</p></li>
+        </ol>
       </div>
       ${renderWaterfall(res.trace)}`;
   } finally {
@@ -279,22 +363,22 @@ async function runCapstone() {
   const query = $("#capstoneInput").value.trim();
   const btn = $("#runCapstoneBtn");
   btn.disabled = true;
-  $("#capstoneResult").innerHTML = `<p class="muted">Running TripPlanner harness…</p>`;
+  $("#capstoneResult").innerHTML = `<p class="legend" style="margin-top:12px">Running TripPlanner harness…</p>`;
   try {
     const res = await apiJson("/api/capstone", {
       method: "POST",
       body: JSON.stringify({ query }),
     });
     $("#capstoneResult").innerHTML = `
-      <div style="margin-top:12px">
+      <div style="margin-top:14px">
         <div class="chip-row">
-          <span class="pill ok">Quality Gate: ${esc(res.quality_gate.status)} (${res.quality_gate.passed}/${res.quality_gate.total})</span>
+          <span class="badge good">QUALITY GATE: ${esc(res.quality_gate.status)} (${res.quality_gate.passed}/${res.quality_gate.total})</span>
           ${res.harness_components.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}
         </div>
         ${renderUsage(res.usage)}
-        <div class="step"><div class="step-agent">${esc(res.agent)}</div><p class="step-text">${esc(res.answer)}</p></div>
-      </div>
-      ${renderWaterfall(res.trace)}`;
+        <ol class="trace-list"><li><div class="who">${esc(res.agent)}</div><p class="say">${esc(res.answer)}</p></li></ol>
+        <div style="margin-top:14px">${renderWaterfall(res.trace)}</div>
+      </div>`;
   } finally {
     btn.disabled = false;
   }
@@ -328,12 +412,7 @@ async function runTool() {
   $("#toolResult").textContent = res.error ? `Error: ${res.error}` : String(res.output);
 }
 
-// Event bindings
-$$(".nav-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
-$("#themeToggle").addEventListener("click", () => {
-  const cur = document.documentElement.getAttribute("data-theme");
-  document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
-});
+$$("#nav .persona").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 $("#raceSelect").addEventListener("change", (e) => loadRace(e.target.value));
 $("#orchPattern").addEventListener("change", (e) => {
   $("#hitlWrap").classList.toggle("hidden", e.target.value !== "hitl_approval");
@@ -348,12 +427,14 @@ $("#orchPattern").addEventListener("change", (e) => {
   };
   if (defaults[e.target.value]) $("#orchInput").value = defaults[e.target.value];
 });
-$$(".preset-btn").forEach((b) => b.addEventListener("click", () => {
-  $("#orchPattern").value = b.dataset.pattern;
-  $("#orchInput").value = b.dataset.text;
-  $("#hitlWrap").classList.add("hidden");
-  runOrchestration();
-}));
+$$(".preset-btn").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("#orchPattern").value = b.dataset.pattern;
+    $("#orchInput").value = b.dataset.text;
+    $("#hitlWrap").classList.add("hidden");
+    runOrchestration();
+  })
+);
 $("#runOrchBtn").addEventListener("click", runOrchestration);
 $("#runEvalBtn").addEventListener("click", runEval);
 $("#runGuardBtn").addEventListener("click", runGuard);
