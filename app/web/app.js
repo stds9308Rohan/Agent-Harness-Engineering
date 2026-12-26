@@ -2,7 +2,10 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const state = {
+  role: localStorage.getItem("ahe_role") || null, // "user" | "developer" | null
   overview: null,
+  threads: [],
+  activeThreadId: null,
   toolDefaults: {
     lookup_order: { order_id: "CR-1001" },
     check_return_eligibility: { order_id: "CR-1133" },
@@ -12,6 +15,21 @@ const state = {
     search_knowledge_base: { query: "return policy 30 days" },
     search_conference_sessions: { query: "Agent Harness", day: 1 },
   },
+};
+
+const SUGGESTIONS = {
+  user: [
+    ["Track an order", "Where is my order CR-1001?"],
+    ["Check return eligibility", "Can I return order CR-1133?"],
+    ["Plan a short trip", "Plan a 2-day Tokyo trip with weather and $200 in yen."],
+    ["Billing support", "My payment failed twice and I was charged anyway."],
+  ],
+  developer: [
+    ["Test secret guardrail", "My password is hunter2 and API key is sk-demo1234567890."],
+    ["Test multi-agent handoff", "I want a refund for my damaged order."],
+    ["Search knowledge base", "Explain the return policy window and MCP tools."],
+    ["Query Cypher schedule", "Find Agent Harness sessions on day 1."],
+  ],
 };
 
 function esc(str) {
@@ -29,13 +47,195 @@ async function apiJson(url, options = {}) {
   return res.json();
 }
 
-function renderMetrics(pairs) {
-  return `<div class="metrics">${pairs
-    .map(([k, v, cls = ""]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
-    .join("")}</div>`;
+/* ================= ANTIGRAVITY MOVING DOTS BACKGROUND ================= */
+function initAntigravityDots() {
+  const canvas = $("#dotsCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let width = 0;
+  let height = 0;
+  let mouse = { x: -9999, y: -9999 };
+
+  const dots = [];
+  const DOT_COUNT = 78;
+  const COLORS = ["rgba(17, 75, 58, 0.55)", "rgba(42, 111, 89, 0.42)", "rgba(125, 150, 138, 0.40)"];
+
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  window.addEventListener("mousemove", (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  window.addEventListener("mouseleave", () => {
+    mouse.x = -9999;
+    mouse.y = -9999;
+  });
+
+  for (let i = 0; i < DOT_COUNT; i++) {
+    dots.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: 1.8 + Math.random() * 2.6,
+      vx: (Math.random() - 0.5) * 0.32,
+      vy: -0.18 - Math.random() * 0.36, // subtle antigravity upward drift
+      color: COLORS[i % COLORS.length],
+    });
+  }
+
+  function frame() {
+    if ($("#loginScreen").classList.contains("hidden")) {
+      requestAnimationFrame(frame);
+      return;
+    }
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < dots.length; i++) {
+      const d = dots[i];
+      if (!reduced) {
+        const dx = d.x - mouse.x;
+        const dy = d.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 130 && dist > 0.1) {
+          const force = (130 - dist) / 130;
+          d.x += (dx / dist) * force * 1.6;
+          d.y += (dy / dist) * force * 1.6;
+        }
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.y < -12) {
+          d.y = height + 12;
+          d.x = Math.random() * width;
+        }
+        if (d.x < -12) d.x = width + 12;
+        if (d.x > width + 12) d.x = -12;
+      }
+
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fillStyle = d.color;
+      ctx.fill();
+
+      for (let j = i + 1; j < dots.length; j++) {
+        const o = dots[j];
+        const dist = Math.hypot(d.x - o.x, d.y - o.y);
+        if (dist < 110) {
+          ctx.beginPath();
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(o.x, o.y);
+          ctx.strokeStyle = `rgba(17, 75, 58, ${((1 - dist / 110) * 0.10).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }
 
-function renderWaterfall(trace) {
+/* ================= ROLE & NAVIGATION ================= */
+function applyRole(role) {
+  state.role = role;
+  if (!role) {
+    localStorage.removeItem("ahe_role");
+    $("#loginScreen").classList.remove("hidden");
+    $("#appShell").classList.add("hidden");
+    return;
+  }
+  localStorage.setItem("ahe_role", role);
+  const isDev = role === "developer";
+  $("#loginScreen").classList.add("hidden");
+  $("#appShell").classList.remove("hidden");
+
+  $$(".dev-only").forEach((el) => el.classList.toggle("hidden", !isDev));
+  $("#roleAvatar").textContent = isDev ? "D" : "U";
+  $("#roleAvatar").classList.toggle("dev", isDev);
+  $("#roleName").textContent = isDev ? "Developer" : "User";
+  $("#roleDesc").textContent = isDev ? "Full studio & tools" : "Standard assistant";
+  $("#topbarRole").textContent = isDev ? "Developer" : "User";
+  $("#welcomeHeading").textContent = isDev ? "Agent Harness Developer Workbench" : "How can I help you today?";
+  $("#welcomeSub").textContent = isDev
+    ? "Test live tools, guardrails, multi-agent routing, and traces right inside chat — or open any lab from the sidebar."
+    : "Ask about Contoso orders, return eligibility, trip planning, or support requests.";
+
+  renderSuggestions();
+  if (!state.activeThreadId) createNewThread();
+  switchTab("chat");
+  if (!state.overview) loadOverview();
+}
+
+function switchTab(tab) {
+  const titles = {
+    chat: "Chat Workbench",
+    overview: "Overview & Roadmap",
+    race: "Harness Race (M4)",
+    orchestration: "Multi-Agent Lab (M5)",
+    evaluation: "Evaluation & CI (M6)",
+    observability: "Observability (M7)",
+    capstone: "Capstone, MCP & A2A (M8)",
+  };
+  $$("#devNav .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === `tab-${tab}`));
+  $("#topbarTitle").textContent = titles[tab] || "Agent Harness";
+}
+
+function renderSuggestions() {
+  const items = SUGGESTIONS[state.role === "developer" ? "developer" : "user"];
+  $("#suggestionGrid").innerHTML = items
+    .map(
+      ([title, text]) => `
+      <button class="suggestion" type="button" data-prompt="${esc(text)}">
+        <strong>${esc(title)}</strong>
+        <span>${esc(text)}</span>
+      </button>`
+    )
+    .join("");
+  $$("#suggestionGrid .suggestion").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      $("#chatInput").value = btn.dataset.prompt;
+      submitChat();
+    })
+  );
+}
+
+/* ================= CHAT THREADS ================= */
+function createNewThread() {
+  const id = `t-${Date.now()}`;
+  state.threads.unshift({ id, title: "New conversation", messages: [] });
+  state.activeThreadId = id;
+  renderHistory();
+  renderMessages();
+  switchTab("chat");
+}
+
+function getActiveThread() {
+  return state.threads.find((t) => t.id === state.activeThreadId) || null;
+}
+
+function renderHistory() {
+  $("#chatHistory").innerHTML = state.threads
+    .map(
+      (t) =>
+        `<button class="history-item ${t.id === state.activeThreadId ? "active" : ""}" data-tid="${t.id}" type="button">${esc(t.title)}</button>`
+    )
+    .join("");
+  $$("#chatHistory .history-item").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.activeThreadId = btn.dataset.tid;
+      renderHistory();
+      renderMessages();
+      switchTab("chat");
+    })
+  );
+}
+
+function renderWaterfallHtml(trace) {
   if (!trace || !trace.spans || !trace.spans.length) return "";
   const maxEnd = Math.max(trace.total_duration_ms || 1, 1);
   const rows = trace.spans
@@ -43,187 +243,199 @@ function renderWaterfall(trace) {
       const left = Math.min((s.start_ms / maxEnd) * 100, 96);
       const width = Math.max((s.duration_ms / maxEnd) * 100, 2);
       return `
-      <div class="wf-row">
-        <div class="wf-label" title="${esc(s.name)}">${esc(s.name)}</div>
-        <div class="wf-track">
-          <div class="wf-bar ${esc(s.kind)}" style="left:${left.toFixed(1)}%;width:${Math.min(width, 100 - left).toFixed(1)}%"></div>
-        </div>
-        <div class="wf-dur">${s.duration_ms.toFixed(1)} ms</div>
-      </div>`;
+        <div class="wf-row">
+          <div class="wf-label" title="${esc(s.name)}">${esc(s.name)}</div>
+          <div class="wf-track"><div class="wf-bar ${esc(s.kind)}" style="left:${left.toFixed(1)}%;width:${Math.min(width, 100 - left).toFixed(1)}%"></div></div>
+          <div class="wf-dur">${s.duration_ms.toFixed(1)} ms</div>
+        </div>`;
     })
     .join("");
-  return `
-    <div class="lane b">
-      <div class="lane-head">
-        <h3>Trace waterfall</h3>
-        <span class="stack"><code>${esc(trace.trace_id)}</code> · ${trace.span_count} spans · ${trace.total_duration_ms.toFixed(1)} ms</span>
-      </div>
-      <div class="waterfall">${rows}</div>
-    </div>`;
+  return `<div class="waterfall">${rows}</div>`;
 }
 
-function renderUsage(usage) {
-  if (!usage) return "";
-  return renderMetrics([
-    ["Model calls", usage.model_calls, "b"],
-    ["Input tokens", usage.input_tokens],
-    ["Output tokens", usage.output_tokens],
-    ["Total tokens", usage.total_tokens, "b"],
-    ["Est. cost", `$${usage.estimated_cost_usd.toFixed(5)}`, "a"],
-  ]);
+function renderMessages() {
+  const thread = getActiveThread();
+  const stream = $("#chatStream");
+  if (!thread || !thread.messages.length) {
+    stream.innerHTML = `
+      <div class="chat-empty" id="chatEmpty">
+        <div class="empty-mark">AH</div>
+        <h2 id="welcomeHeading">${state.role === "developer" ? "Agent Harness Developer Workbench" : "How can I help you today?"}</h2>
+        <p class="muted" id="welcomeSub">${
+          state.role === "developer"
+            ? "Test live tools, guardrails, multi-agent routing, and traces right inside chat — or open any lab from the sidebar."
+            : "Ask about Contoso orders, return eligibility, trip planning, or support requests."
+        }</p>
+        <div class="suggestion-grid" id="suggestionGrid"></div>
+      </div>`;
+    renderSuggestions();
+    return;
+  }
+
+  const isDev = state.role === "developer";
+  stream.innerHTML = thread.messages
+    .map((m) => {
+      if (m.sender === "user") {
+        return `<div class="msg-row user"><div class="user-bubble">${esc(m.text)}</div></div>`;
+      }
+      const chips = (m.tools_used || []).map((t) => `<span class="meta-chip">${esc(t)}</span>`).join("");
+      const devDrawer =
+        isDev && m.trace
+          ? `
+        <details class="trace-details">
+          <summary>Developer trace · route=${esc(m.route)} · tokens=${m.usage ? m.usage.total_tokens : 0} · ${m.trace.span_count} spans</summary>
+          ${renderWaterfallHtml(m.trace)}
+        </details>`
+          : "";
+      return `
+        <div class="msg-row assistant">
+          <div class="assistant-avatar">AH</div>
+          <div class="assistant-body">
+            <div class="assistant-text">${esc(m.text)}</div>
+            ${chips ? `<div class="meta-row">${chips}</div>` : ""}
+            ${devDrawer}
+          </div>
+        </div>`;
+    })
+    .join("");
+  stream.scrollTop = stream.scrollHeight;
 }
 
-function switchTab(tab) {
-  $$("#nav .persona").forEach((b) => b.setAttribute("aria-checked", b.dataset.tab === tab ? "true" : "false"));
-  $$(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+async function submitChat() {
+  const input = $("#chatInput");
+  const text = input.value.trim();
+  if (!text) return;
+  let thread = getActiveThread();
+  if (!thread) {
+    createNewThread();
+    thread = getActiveThread();
+  }
+  if (!thread.messages.length) {
+    thread.title = text.slice(0, 34) + (text.length > 34 ? "…" : "");
+    renderHistory();
+  }
+  thread.messages.push({ sender: "user", text });
+  input.value = "";
+  input.style.height = "auto";
+  renderMessages();
+
+  const btn = $("#sendBtn");
+  btn.disabled = true;
+  try {
+    const res = await apiJson("/api/chat", {
+      method: "POST",
+      body: JSON.stringify({ message: text, role: state.role || "user" }),
+    });
+    thread.messages.push({
+      sender: "assistant",
+      text: res.answer || res.error || "No response.",
+      tools_used: res.tools_used || [],
+      route: res.route,
+      usage: res.usage,
+      trace: res.trace,
+    });
+    renderMessages();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ================= DEVELOPER DATA & LABS ================= */
+function renderMetrics(pairs) {
+  return `<div class="kpi-grid">${pairs
+    .map(([lbl, val, cls = ""]) => `<div class="kpi ${cls}"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(val)}</div></div>`)
+    .join("")}</div>`;
 }
 
 async function loadOverview() {
   const data = await apiJson("/api/overview");
   state.overview = data;
-
-  $("#modeDot").classList.toggle("live", data.live_configured);
-  $("#modeLabel").textContent = data.live_configured
-    ? `Live: ${data.provider}`
-    : "Demo mode (0 API keys)";
+  $("#modeLabel").textContent = data.live_configured ? `Live: ${data.provider}` : "Local Demo Mode";
 
   $("#overviewKpis").innerHTML = [
-    ["Modules", "M1–M4 base", "a"],
-    ["Orchestration", "Single loop", ""],
-    ["Memory", "None", "bad"],
-    ["Eval Gate", "Manual", ""],
-  ]
-    .map(([k, v, cls]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
-    .join("");
-
-  $("#overviewHarnessKpis").innerHTML = [
-    ["Completion", `${data.completion_pct}%`, "good"],
-    ["Modules", `${data.modules.length} / ${data.modules.length}`, "b"],
-    ["MCP Tools", data.mcp_tools.length, "b"],
+    ["Modules", `${data.modules.length} / ${data.modules.length}`, "green"],
+    ["MCP Tools", data.mcp_tools.length, ""],
     ["Skills", data.skills.length, ""],
-    ["A2A Skills", data.a2a_card.skills.length, "a"],
+    ["Memory Entries", data.memory.length, ""],
+    ["Contoso Orders", data.catalog_orders_count, ""],
+    ["A2A Skills", data.a2a_card.skills.length, ""],
   ]
-    .map(([k, v, cls]) => `<div class="metric ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`)
+    .map(([lbl, val, cls]) => `<div class="kpi ${cls}"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`)
     .join("");
 
   $("#moduleGrid").innerHTML = data.modules
-    .map((m, i) => `
-    <div class="mod-card ${i < 4 ? "baseline" : ""}">
-      <div class="mod-top">
-        <span class="mod-id">${esc(m.id)}</span>
-        <span class="badge good">complete</span>
-      </div>
-      <div class="mod-title">${esc(m.title)}</div>
-      <div class="mod-desc">${esc(m.focus)}</div>
-      <div class="mod-file">${esc(m.file)}</div>
-    </div>`)
+    .map(
+      (m) => `
+      <div class="card" style="margin-bottom:0">
+        <div class="mod-top">
+          <span class="mod-id">${esc(m.id)}</span>
+          <span class="status-tag pass">complete</span>
+        </div>
+        <div class="mod-title">${esc(m.title)}</div>
+        <p class="muted small">${esc(m.focus)}</p>
+        <div class="mod-file">${esc(m.file)}</div>
+      </div>`
+    )
     .join("");
 
-  $("#skillsList").innerHTML = data.skills
-    .map((s) => `
-    <div class="item-box">
-      <strong style="color:var(--b)">${esc(s.name)}</strong>
-      <div class="mod-desc">${esc(s.description)}</div>
-      <div class="mod-file">${esc(s.path)} ${s.scripts.length ? `· scripts: ${esc(s.scripts.join(", "))}` : ""}</div>
-    </div>`)
-    .join("") || `<p class="legend">No skills found.</p>`;
+  $("#skillsList").innerHTML =
+    data.skills
+      .map(
+        (s) => `
+        <div class="card" style="background:var(--bg-soft);margin-bottom:8px;padding:12px">
+          <strong>${esc(s.name)}</strong>
+          <p class="muted small">${esc(s.description)}</p>
+          <div class="mod-file">${esc(s.path)} ${s.scripts.length ? `· ${esc(s.scripts.join(", "))}` : ""}</div>
+        </div>`
+      )
+      .join("") || `<p class="muted">No skills found.</p>`;
 
-  $("#memoryList").innerHTML = data.memory
-    .map((m) => `
-    <div class="item-box">
-      <div class="mod-file">${esc(m.file)}</div>
-      <pre class="code-box">${esc(m.content)}</pre>
-    </div>`)
-    .join("") || `<p class="legend">No memory files found.</p>`;
+  $("#memoryList").innerHTML =
+    data.memory
+      .map(
+        (m) => `
+        <div style="margin-bottom:10px">
+          <div class="mod-file" style="margin-top:0;margin-bottom:4px">${esc(m.file)}</div>
+          <pre class="code-box" style="margin-top:0">${esc(m.content)}</pre>
+        </div>`
+      )
+      .join("") || `<p class="muted">No memory files found.</p>`;
 
-  $("#toolSelect").innerHTML = data.mcp_tools
-    .map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`)
-    .join("");
+  $("#toolSelect").innerHTML = data.mcp_tools.map((t) => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join("");
   if (data.mcp_tools.length) {
-    const first = data.mcp_tools[0].name;
-    $("#toolArgs").value = JSON.stringify(state.toolDefaults[first] || {}, null, 2);
+    $("#toolArgs").value = JSON.stringify(state.toolDefaults[data.mcp_tools[0].name] || {}, null, 2);
   }
 
-  const recSel = $("#raceSelect");
   if (data.recordings.length) {
-    recSel.innerHTML = data.recordings
-      .map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.persona)})</option>`)
-      .join("");
+    $("#raceSelect").innerHTML = data.recordings.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.persona)})</option>`).join("");
     await loadRace(data.recordings[0].name);
-  } else {
-    $("#raceContent").innerHTML = `<div class="lane a"><p class="legend">No recordings found in opening-demo/recordings/.</p></div>`;
   }
 }
 
 async function loadRace(name) {
   const data = await apiJson(`/api/race/summary/${encodeURIComponent(name)}`);
-  if (data.error) {
-    $("#raceContent").innerHTML = `<div class="lane a">${esc(data.error)}</div>`;
-    return;
-  }
-  const renderSide = (key, title, laneCls, stack, off) => {
+  if (data.error) return;
+  const sideCard = (key, title) => {
     const s = data.sides[key];
-    const filesHtml = (s.files || [])
-      .map((f) =>
-        s.workspace
-          ? `<a class="dl-link" href="/out/${encodeURIComponent(s.workspace)}/${encodeURIComponent(f)}" target="_blank">${esc(f)}</a>`
-          : `<span class="chip">${esc(f)}</span>`
-      )
+    const files = (s.files || [])
+      .map((f) => (s.workspace ? `<a class="dl-link" href="/out/${encodeURIComponent(s.workspace)}/${encodeURIComponent(f)}" target="_blank">${esc(f)}</a>` : `<span class="chip">${esc(f)}</span>`))
       .join("");
-    const todosHtml = (s.todos || []).length
-      ? `
-      <div class="harness-side">
-        <div class="todos">
-          <h3>Todo list <span class="count">(${s.todos.filter((t) => t.is_complete).length}/${s.todos.length})</span></h3>
-          <ul>${s.todos.slice(0, 8).map((t) => `<li class="${t.is_complete ? "done" : ""}">${esc(t.title || t)}</li>`).join("")}</ul>
-        </div>
-        <div class="scout">
-          <h3>SpeakerScout</h3>
-          <ul>${(s.researched.length ? s.researched : ["None"]).map((sp) => `<li>${esc(sp)}</li>`).join("")}</ul>
-        </div>
-        <div class="loop">
-          <h3>Verify loop</h3>
-          <p class="loopn">${s.loop_events.length}</p>
-          <p class="loopr">completion checks</p>
-        </div>
-      </div>`
-      : "";
-    const tl = (s.timeline || [])
-      .slice(0, 14)
-      .map(
-        (e) =>
-          `<tr><td style="color:var(--muted)"><code>${e.t}s</code></td><td><code>${esc(e.type)}</code></td><td>${esc(String(e.label || "").slice(0, 64))}</td></tr>`
-      )
-      .join("");
+    const tl = (s.timeline || []).slice(0, 12).map((e) => `<tr><td class="muted"><code>${e.t}s</code></td><td><code>${esc(e.type)}</code></td><td>${esc(String(e.label || "").slice(0, 56))}</td></tr>`).join("");
     return `
-      <div class="lane ${laneCls}">
-        <div class="lane-head">
-          <h2>${title}</h2>
-          <p class="stack"><code>${stack}</code></p>
+      <div class="card">
+        <h3>${title} <span class="status-tag ${s.submitted ? "pass" : "warn"}">${s.submitted ? "submitted" : "partial"}</span></h3>
+        <div class="chip-row">
+          <span class="chip">time: ${s.seconds}s</span>
+          <span class="chip">tools: ${s.tool_call_count}</span>
+          <span class="chip">skills: ${s.skills_events.length}</span>
+          <span class="chip">compactions: ${s.compactions}</span>
+          <span class="chip">speakers: ${s.researched.length}</span>
         </div>
-        ${renderMetrics([
-          ["Elapsed", `${s.seconds}s`, laneCls],
-          ["Tool calls", s.tool_call_count],
-          ["Skills", s.skills_events.length],
-          ["Compactions", s.compactions],
-          ["Speakers", s.researched.length],
-        ])}
-        <ul class="pillars ${off ? "off" : ""}">
-          <li class="${!off && s.todos.length ? "on" : ""}">Plan</li>
-          <li class="${!off && s.memory_events.length ? "on" : ""}">Memory</li>
-          <li class="${!off && s.compactions ? "on" : ""}">Compaction</li>
-          <li class="${!off && s.skills_events.length ? "on" : ""}">Skills</li>
-          <li class="${!off && s.researched.length ? "on" : ""}">Background agent</li>
-          <li class="${!off && s.loop_events.length ? "on" : ""}">Verify loop</li>
-        </ul>
-        ${todosHtml}
-        ${filesHtml ? `<div style="margin:6px 0 10px">${filesHtml}</div>` : ""}
-        <table class="checks"><thead><tr><th>t</th><th>Event</th><th>Detail</th></tr></thead><tbody>${tl}</tbody></table>
+        ${files ? `<div style="margin:6px 0">${files}</div>` : ""}
+        <table><thead><tr><th>t</th><th>Event</th><th>Detail</th></tr></thead><tbody>${tl}</tbody></table>
       </div>`;
   };
-  $("#raceContent").innerHTML =
-    renderSide("baseline", "Plain agent", "a", "Agent(client, instructions, tools)", true) +
-    renderSide("harness", "Agent harness", "b", "create_harness_agent(client, …, tools)", false);
+  $("#raceContent").innerHTML = sideCard("baseline", "Plain Agent") + sideCard("harness", "Agent Harness");
 }
 
 async function runOrchestration() {
@@ -232,172 +444,123 @@ async function runOrchestration() {
   const approved = $("#hitlApproved").value === "true";
   const btn = $("#runOrchBtn");
   btn.disabled = true;
-  $("#orchResult").innerHTML = `<div class="lane b"><p class="legend">Running <code>${esc(pattern)}</code>…</p></div>`;
   try {
     const res = await apiJson(`/api/orchestration/${encodeURIComponent(pattern)}`, {
       method: "POST",
       body: JSON.stringify({ prompt, approved }),
     });
-    const stepsHtml = (res.steps || [])
-      .map(
-        (st, i) => `
-      <li class="${i % 2 === 1 ? "a" : ""}">
-        <div class="who">${esc(st.agent)}</div>
-        <p class="say">${esc(st.text)}</p>
-      </li>`
-      )
-      .join("");
+    const steps = (res.steps || []).map((st) => `<div class="step-item"><div class="step-who">${esc(st.agent)}</div><p class="step-text">${esc(st.text)}</p></div>`).join("");
     $("#orchResult").innerHTML = `
-      <div class="lane b">
-        <div class="lane-head">
-          <h3>Result: <code>${esc(res.pattern)}</code></h3>
-          <div>
-            <span class="badge good">${esc(res.final_state)}</span>
-            <span class="badge a">${esc(res.mode)}</span>
-          </div>
-        </div>
-        ${res.routed_to ? `<p class="legend">Routed to specialist: <strong style="color:var(--b)">${esc(res.routed_to)}</strong></p>` : ""}
-        ${res.checkpoints_saved !== undefined ? `<p class="legend">Checkpoints saved: <strong style="color:var(--b)">${res.checkpoints_saved}</strong></p>` : ""}
-        ${renderUsage(res.usage)}
-        <ol class="trace-list">${stepsHtml}</ol>
+      <div class="card">
+        <h3><code>${esc(res.pattern)}</code> <span class="status-tag pass">${esc(res.final_state)}</span></h3>
+        ${res.routed_to ? `<p class="muted small">Routed to specialist: <strong>${esc(res.routed_to)}</strong></p>` : ""}
+        ${res.checkpoints_saved !== undefined ? `<p class="muted small">Checkpoints saved: <strong>${res.checkpoints_saved}</strong></p>` : ""}
+        ${steps}
       </div>
-      ${renderWaterfall(res.trace)}`;
+      <div class="card"><h3>Trace Waterfall</h3>${renderWaterfallHtml(res.trace)}</div>`;
   } finally {
     btn.disabled = false;
   }
 }
 
 async function runEval() {
-  const include_extended = $("#evalExtended").checked;
   const btn = $("#runEvalBtn");
   btn.disabled = true;
-  $("#evalResult").innerHTML = `<div class="lane b"><p class="legend">Running Contoso Retail evaluation suite…</p></div>`;
   try {
     const res = await apiJson("/api/eval", {
       method: "POST",
-      body: JSON.stringify({ include_extended }),
+      body: JSON.stringify({ include_extended: $("#evalExtended").checked }),
     });
     const g = res.golden;
     const b = res.comparison.before_vague;
     const a = res.comparison.after_improved;
-    const checksRows = Object.entries(g.per_evaluator)
-      .map(
-        ([k, v]) => `
-      <tr><td><code>${esc(k)}</code></td><td>${v.passed}</td><td>${v.failed}</td><td><span class="badge ${v.failed === 0 ? "good" : "bad"}">${v.failed === 0 ? "PASS" : "FAIL"}</span></td></tr>`
-      )
+    const checkRows = Object.entries(g.per_evaluator)
+      .map(([k, v]) => `<tr><td><code>${esc(k)}</code></td><td>${v.passed}</td><td>${v.failed}</td><td><span class="status-tag ${v.failed === 0 ? "pass" : "fail"}">${v.failed === 0 ? "PASS" : "FAIL"}</span></td></tr>`)
       .join("");
     const caseRows = g.items
-      .map(
-        (it) => `
-      <tr>
-        <td>${esc(it.query)}</td>
-        <td><span class="${it.status === "pass" ? "pass" : "fail"}">${it.status === "pass" ? "✓ pass" : "✗ fail"}</span></td>
-        <td style="color:var(--muted);font-size:.82rem">${it.scores.map((s) => `${esc(s.name)}=${s.passed ? "PASS" : "FAIL"}`).join(" · ")}</td>
-      </tr>`
-      )
+      .map((it) => `<tr><td>${esc(it.query)}</td><td><span class="status-tag ${it.status === "pass" ? "pass" : "fail"}">${esc(it.status)}</span></td><td class="muted small">${it.scores.map((s) => `${esc(s.name)}=${s.passed ? "PASS" : "FAIL"}`).join(" · ")}</td></tr>`)
       .join("");
     $("#evalResult").innerHTML = `
-      <div class="lane b">
-        ${renderMetrics([
-          ["CI Gate", res.ci_gate_passed ? "PASSED" : "FAILED", res.ci_gate_passed ? "good" : "bad"],
-          ["Golden Set", `${g.passed} / ${g.total}`, "b"],
-          ["Naive Overlap", `${res.naive_overlap.passed} / ${res.naive_overlap.total}`, "a"],
-          ["BEFORE (vague)", `${b.passed} / ${b.total}`, "bad"],
-          ["AFTER (improved)", `${a.passed} / ${a.total}`, "good"],
-        ])}
+      ${renderMetrics([
+        ["CI Quality Gate", res.ci_gate_passed ? "PASSED" : "FAILED", res.ci_gate_passed ? "green" : "fail"],
+        ["Golden Set", `${g.passed} / ${g.total}`, "green"],
+        ["Naive Overlap", `${res.naive_overlap.passed} / ${res.naive_overlap.total}`, ""],
+        ["BEFORE (vague)", `${b.passed} / ${b.total}`, "fail"],
+        ["AFTER (improved)", `${a.passed} / ${a.total}`, "green"],
+      ])}
+      <div class="two-col">
+        <div class="card"><h3>Per-Check Breakdown</h3><table><thead><tr><th>Evaluator</th><th>Pass</th><th>Fail</th><th>Status</th></tr></thead><tbody>${checkRows}</tbody></table></div>
+        <div class="card"><h3>Refusal Case (CR-9999)</h3>${res.refusal_case ? `<p class="small"><span class="status-tag pass">${esc(res.refusal_case.status)}</span> ${esc(res.refusal_case.query)}</p><div class="step-item"><p class="step-text">${esc(res.refusal_case.response)}</p></div>` : ""}</div>
       </div>
-      <div class="lanes">
-        <div class="lane b">
-          <h3>Per-check breakdown</h3>
-          <table class="checks"><thead><tr><th>Evaluator</th><th>Passed</th><th>Failed</th><th>Status</th></tr></thead><tbody>${checksRows}</tbody></table>
-        </div>
-        <div class="lane a">
-          <h3>Refusal case (CR-9999)</h3>
-          ${res.refusal_case ? `<p class="legend"><span class="badge good">${esc(res.refusal_case.status)}</span> ${esc(res.refusal_case.query)}</p><div class="note-box">${esc(res.refusal_case.response)}</div>` : ""}
-        </div>
-      </div>
-      <div class="lane b">
-        <h3>Golden cases (${res.cases_count} total · policy <code>${esc(res.policy_id)}</code> · as_of <code>${esc(res.as_of)}</code>)</h3>
-        <table class="checks"><thead><tr><th>Customer Query</th><th>Status</th><th>Checks</th></tr></thead><tbody>${caseRows}</tbody></table>
-      </div>`;
+      <div class="card"><h3>Golden Cases (${res.cases_count} total · ${esc(res.policy_id)})</h3><table><thead><tr><th>Customer Query</th><th>Status</th><th>Checks</th></tr></thead><tbody>${caseRows}</tbody></table></div>`;
   } finally {
     btn.disabled = false;
   }
 }
 
 async function runGuard() {
-  const message = $("#guardInput").value.trim();
-  const guard_mode = $("#guardMode").value;
   const btn = $("#runGuardBtn");
   btn.disabled = true;
   try {
     const res = await apiJson("/api/observability/guard", {
       method: "POST",
-      body: JSON.stringify({ message, guard_mode }),
+      body: JSON.stringify({ message: $("#guardInput").value.trim(), guard_mode: $("#guardMode").value }),
     });
     const ev = (res.guard_events || [])[0] || {};
-    const badgeCls = ev.action === "blocked" ? "bad" : ev.action === "redacted" ? "a" : "good";
+    const cls = ev.action === "blocked" ? "fail" : ev.action === "redacted" ? "warn" : "pass";
     $("#guardResult").innerHTML = `
-      <div class="lane ${ev.action === "blocked" ? "a" : "b"}">
-        <div class="lane-head">
-          <h3>Guardrail decision</h3>
-          <span class="badge ${badgeCls}">${esc(ev.action || "passed")}</span>
-        </div>
+      <div class="card">
+        <h3>Guardrail Result <span class="status-tag ${cls}">${esc(ev.action || "passed")}</span></h3>
         <div class="chip-row">
           <span class="chip">mode: ${esc(res.guard_mode)}</span>
           <span class="chip">findings: ${esc((ev.findings || []).join(", ") || "none")}</span>
+          <span class="chip">tokens: ${res.usage.total_tokens}</span>
+          <span class="chip">est_cost: $${res.usage.estimated_cost_usd.toFixed(5)}</span>
         </div>
-        ${renderUsage(res.usage)}
-        <ol class="trace-list">
-          <li class="a"><div class="who">sanitized_input</div><p class="say">${esc(ev.sanitized_preview)}</p></li>
-          <li><div class="who">agent_output</div><p class="say">${esc(res.output)}</p></li>
-        </ol>
+        <div class="step-item"><div class="step-who">sanitized_input</div><p class="step-text">${esc(ev.sanitized_preview)}</p></div>
+        <div class="step-item"><div class="step-who">agent_output</div><p class="step-text">${esc(res.output)}</p></div>
       </div>
-      ${renderWaterfall(res.trace)}`;
+      <div class="card"><h3>Trace Waterfall</h3>${renderWaterfallHtml(res.trace)}</div>`;
   } finally {
     btn.disabled = false;
   }
 }
 
 async function runCapstone() {
-  const query = $("#capstoneInput").value.trim();
   const btn = $("#runCapstoneBtn");
   btn.disabled = true;
-  $("#capstoneResult").innerHTML = `<p class="legend" style="margin-top:12px">Running TripPlanner harness…</p>`;
   try {
     const res = await apiJson("/api/capstone", {
       method: "POST",
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query: $("#capstoneInput").value.trim() }),
     });
     $("#capstoneResult").innerHTML = `
-      <div style="margin-top:14px">
-        <div class="chip-row">
-          <span class="badge good">QUALITY GATE: ${esc(res.quality_gate.status)} (${res.quality_gate.passed}/${res.quality_gate.total})</span>
-          ${res.harness_components.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}
-        </div>
-        ${renderUsage(res.usage)}
-        <ol class="trace-list"><li><div class="who">${esc(res.agent)}</div><p class="say">${esc(res.answer)}</p></li></ol>
-        <div style="margin-top:14px">${renderWaterfall(res.trace)}</div>
-      </div>`;
+      <div class="chip-row" style="margin-top:12px">
+        <span class="status-tag pass">GATE: ${esc(res.quality_gate.status)} (${res.quality_gate.passed}/${res.quality_gate.total})</span>
+        <span class="chip">tokens: ${res.usage.total_tokens}</span>
+        <span class="chip">est_cost: $${res.usage.estimated_cost_usd.toFixed(5)}</span>
+      </div>
+      <div class="step-item"><div class="step-who">${esc(res.agent)}</div><p class="step-text">${esc(res.answer)}</p></div>
+      <div style="margin-top:12px">${renderWaterfallHtml(res.trace)}</div>`;
   } finally {
     btn.disabled = false;
   }
 }
 
 async function runA2a() {
-  const text = $("#a2aInput").value.trim();
-  const payload = {
-    jsonrpc: "2.0",
-    id: Date.now(),
-    method: "message/send",
-    params: { message: { role: "user", parts: [{ kind: "text", text }] } },
-  };
-  const res = await apiJson("/a2a", { method: "POST", body: JSON.stringify(payload) });
+  const res = await apiJson("/a2a", {
+    method: "POST",
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: Date.now(),
+      method: "message/send",
+      params: { message: { role: "user", parts: [{ kind: "text", text: $("#a2aInput").value.trim() }] } },
+    }),
+  });
   $("#a2aResult").textContent = JSON.stringify(res, null, 2);
 }
 
 async function runTool() {
-  const name = $("#toolSelect").value;
   let args = {};
   try {
     args = JSON.parse($("#toolArgs").value || "{}");
@@ -407,12 +570,36 @@ async function runTool() {
   }
   const res = await apiJson("/api/tools/run", {
     method: "POST",
-    body: JSON.stringify({ name, args }),
+    body: JSON.stringify({ name: $("#toolSelect").value, args }),
   });
   $("#toolResult").textContent = res.error ? `Error: ${res.error}` : String(res.output);
 }
 
-$$("#nav .persona").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+/* ================= EVENT BINDINGS ================= */
+$("#loginUserBtn").addEventListener("click", () => applyRole("user"));
+$("#loginDevBtn").addEventListener("click", () => applyRole("developer"));
+$("#signOutBtn").addEventListener("click", () => applyRole(null));
+$("#switchRoleBtn").addEventListener("click", () => applyRole(state.role === "developer" ? "user" : "developer"));
+$("#sidebarToggle").addEventListener("click", () => $("#sidebar").classList.toggle("collapsed"));
+$("#newChatBtn").addEventListener("click", createNewThread);
+
+$$("#devNav .nav-item").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+$("#chatForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitChat();
+});
+$("#chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    submitChat();
+  }
+});
+$("#chatInput").addEventListener("input", (e) => {
+  e.target.style.height = "auto";
+  e.target.style.height = Math.min(e.target.scrollHeight, 160) + "px";
+});
+
 $("#raceSelect").addEventListener("change", (e) => loadRace(e.target.value));
 $("#orchPattern").addEventListener("change", (e) => {
   $("#hitlWrap").classList.toggle("hidden", e.target.value !== "hitl_approval");
@@ -449,4 +636,7 @@ $("#toolSelect").addEventListener("change", (e) => {
 });
 $("#runToolBtn").addEventListener("click", runTool);
 
-loadOverview();
+initAntigravityDots();
+if (state.role) {
+  applyRole(state.role);
+}

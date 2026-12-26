@@ -3,235 +3,307 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agent Harness Engineering — Cypher 2026 Runtime</title>
+  <title>Agent Harness Engineering</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/web/styles.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="claim">
-      <h1>Same model. Same tools. <span class="b">One has a harness.</span></h1>
-      <p class="sub">Complete <strong>Agent Harness Engineering</strong> runtime covering all 8 modules — tools, MCP, context, harness race, multi-agent orchestration, evaluation gates, observability, and A2A hosting.</p>
-    </div>
-
-    <div class="controls">
-      <div class="personas" id="nav" role="tablist" aria-label="Workspace views">
-        <button class="persona" role="tab" aria-checked="true" data-tab="overview"><strong>Overview</strong><small>8/8</small></button>
-        <button class="persona" role="tab" aria-checked="false" data-tab="race"><strong>Harness Race</strong><small>M4</small></button>
-        <button class="persona" role="tab" aria-checked="false" data-tab="orchestration"><strong>Multi-Agent</strong><small>M5</small></button>
-        <button class="persona" role="tab" aria-checked="false" data-tab="evaluation"><strong>Evaluation</strong><small>M6</small></button>
-        <button class="persona" role="tab" aria-checked="false" data-tab="observability"><strong>Observability</strong><small>M7</small></button>
-        <button class="persona" role="tab" aria-checked="false" data-tab="capstone"><strong>Capstone &amp; A2A</strong><small>M8</small></button>
+  <!-- LOGIN SCREEN (Antigravity moving dots background) -->
+  <section class="login-screen" id="loginScreen" aria-label="Sign in">
+    <canvas id="dotsCanvas" aria-hidden="true"></canvas>
+    <div class="login-card">
+      <div class="login-mark" aria-hidden="true">AH</div>
+      <h1>Agent Harness Engineering</h1>
+      <p class="login-sub">Sign in to access the enterprise AI agent workspace and runtime studio.</p>
+      <div class="login-actions">
+        <button id="loginUserBtn" class="btn-green btn-lg" type="button">Login as User</button>
+        <button id="loginDevBtn" class="btn-white btn-lg" type="button">Login as Developer</button>
       </div>
-      <div class="actions">
-        <span class="status-pill"><span class="dot" id="modeDot"></span><span id="modeLabel">Loading runtime…</span></span>
-        <a class="ghost" href="/.well-known/agent-card.json" target="_blank" rel="noreferrer">A2A Card ↗</a>
-        <a class="ghost" href="https://github.com/stds9308Rohan/Agent-Harness-Engineering" target="_blank" rel="noreferrer">GitHub ↗</a>
-      </div>
-    </div>
-  </header>
-
-  <section class="brief" id="brief" aria-live="polite">
-    <b>Project status: 100% complete</b> — All 8 Microsoft Agent Framework modules wired into reusable Python code (<code>harness_lab/</code>), local FastMCP server, A2A JSON-RPC endpoint, CI evaluation gate, and Docker hosting.
-    <span class="mem">Zero API keys required: runs real Agent Framework classes locally in demo mode, or switch to live providers via <code>.env</code>.</span>
-  </section>
-
-  <!-- OVERVIEW -->
-  <section class="panel active" id="tab-overview">
-    <div class="lanes">
-      <div class="lane a">
-        <div class="lane-head">
-          <h2>Baseline runtime</h2>
-          <p class="stack"><code>Agent(client, instructions, tools)</code></p>
-        </div>
-        <div class="metrics" id="overviewKpis"></div>
-        <ul class="pillars off" aria-label="Missing harness features in a plain agent">
-          <li>Plan</li><li>Memory</li><li>Compaction</li><li>Skills</li><li>Background agent</li><li>Verify loop</li>
-        </ul>
-        <div class="note-box">
-          A plain agent only wraps a model and a tool loop. When context fills up, tools fail, or requirements drift, nothing tracks progress, remembers prior runs, or verifies completion.
-        </div>
-      </div>
-
-      <div class="lane b">
-        <div class="lane-head">
-          <h2>Agent harness</h2>
-          <p class="stack"><code>create_harness_agent(client, …, tools)</code></p>
-        </div>
-        <div class="metrics" id="overviewHarnessKpis"></div>
-        <ul class="pillars" aria-label="Enabled harness features">
-          <li class="on">Plan</li><li class="on">Memory</li><li class="on">Compaction</li><li class="on">Skills</li><li class="on">Background agent</li><li class="on">Verify loop</li>
-        </ul>
-        <div class="note-box teal">
-          Combines durable file memory, todo planning, progressive skills, compaction, multi-agent orchestration (M5), deterministic eval gates (M6), secret guardrails &amp; trace waterfalls (M7), and A2A / MCP hosting (M8).
-        </div>
-      </div>
-    </div>
-
-    <h2 class="tl-title">Architecture &amp; module roadmap</h2>
-    <p class="legend">Every module from M1 through M8 is complete and runnable inside this studio or from the CLI.</p>
-    <div class="module-grid" id="moduleGrid"></div>
-  </section>
-
-  <!-- HARNESS RACE REPLAY (M4) -->
-  <section class="panel" id="tab-race">
-    <div class="section-head">
-      <div>
-        <h2 class="tl-title" style="margin-top:0">Plain agent vs agent harness — recorded race</h2>
-        <p class="legend">Real side-by-side recording from <code>opening-demo/recordings/</code> on the 121-session Cypher 2026 agenda.</p>
-      </div>
-      <select id="raceSelect" aria-label="Select recorded race"></select>
-    </div>
-    <div id="raceContent" class="lanes"></div>
-  </section>
-
-  <!-- MULTI-AGENT ORCHESTRATION (M5) -->
-  <section class="panel" id="tab-orchestration">
-    <div class="lane b">
-      <div class="lane-head">
-        <h2>Multi-agent orchestration</h2>
-        <p class="stack"><code>WorkflowBuilder · SequentialBuilder · HandoffBuilder · GroupChatBuilder</code></p>
-      </div>
-      <div class="form-row">
-        <label>
-          Pattern
-          <select id="orchPattern">
-            <option value="sequential">SequentialBuilder (writer → reviewer)</option>
-            <option value="revision_loop">Revision Loop (writer → reviewer → editor)</option>
-            <option value="fan_out_fan_in">Fan-Out → Fan-In (optimist + skeptic + risk → editor)</option>
-            <option value="typed_graph">Typed Executor Graph (upper → !!! → reverse + checkpoint)</option>
-            <option value="handoff">HandoffBuilder (triage → billing / technical / refunds)</option>
-            <option value="group_chat">GroupChatBuilder (architect, SRE, security)</option>
-            <option value="hitl_approval">HITL Approval Workflow (research → gate → writer)</option>
-          </select>
-        </label>
-        <label id="hitlWrap" class="hidden">
-          Human Decision
-          <select id="hitlApproved">
-            <option value="true">Approve &amp; continue to Writer</option>
-            <option value="false">Reject &amp; pause for revision</option>
-          </select>
-        </label>
-        <label class="grow">
-          Prompt / Ticket / Text
-          <input id="orchInput" class="input" type="text" value="Write a tagline for a budget-friendly eBike." />
-        </label>
-        <button id="runOrchBtn" class="primary">Run workflow</button>
-      </div>
-      <div class="btn-row">
-        <button class="persona preset-btn" data-pattern="handoff" data-text="I want a refund for my damaged order.">Test Refunds Handoff</button>
-        <button class="persona preset-btn" data-pattern="handoff" data-text="My login throws a 500 error and crashes.">Test Tech Handoff</button>
-        <button class="persona preset-btn" data-pattern="typed_graph" data-text="hello world">Test Typed Graph</button>
-        <button class="persona preset-btn" data-pattern="fan_out_fan_in" data-text="Idea: a subscription service for refillable cleaning products.">Test Fan-Out / Fan-In</button>
-      </div>
-    </div>
-    <div id="orchResult" class="results"></div>
-  </section>
-
-  <!-- EVALUATION (M6) -->
-  <section class="panel" id="tab-evaluation">
-    <div class="lane b">
-      <div class="lane-head">
-        <h2>Contoso Retail evaluation &amp; CI gate</h2>
-        <p class="stack"><code>evaluate_agent · key_facts · no_hallucination · tool_call_args_match</code></p>
-      </div>
-      <div class="form-row" style="justify-content:space-between;align-items:center">
-        <label class="inline-check">
-          <input type="checkbox" id="evalExtended" checked />
-          Include extended cases (<code>CR-1090</code>, <code>CR-1118</code>, <code>CR-1125</code>)
-        </label>
-        <button id="runEvalBtn" class="primary">Run evaluation suite</button>
-      </div>
-    </div>
-    <div id="evalResult" class="results"></div>
-  </section>
-
-  <!-- OBSERVABILITY & GUARDRAILS (M7) -->
-  <section class="panel" id="tab-observability">
-    <div class="lane b">
-      <div class="lane-head">
-        <h2>Observability, guardrails &amp; token cost</h2>
-        <p class="stack"><code>SecretGuardMiddleware · UsageAccumulator · TraceRecorder</code></p>
-      </div>
-      <div class="form-row">
-        <label class="grow">
-          Test Input Message
-          <input id="guardInput" class="input" type="text" value="My password is hunter2 and API key is sk-demo1234567890. Email me at dev@example.com." />
-        </label>
-        <label>
-          Guard Mode
-          <select id="guardMode">
-            <option value="redact">Redact (*** &amp; continue)</option>
-            <option value="block">Block (short-circuit)</option>
-          </select>
-        </label>
-        <button id="runGuardBtn" class="primary">Run guarded agent</button>
-        <button id="safeInputBtn" class="persona">Clean prompt</button>
-      </div>
-    </div>
-    <div id="guardResult" class="results"></div>
-  </section>
-
-  <!-- CAPSTONE, MCP & A2A (M8) -->
-  <section class="panel" id="tab-capstone">
-    <div class="lane b" style="margin-bottom:20px">
-      <div class="lane-head">
-        <h2>TripPlanner capstone harness</h2>
-        <p class="stack"><code>create_harness_agent + Skills + Memory + Guards + Eval Gate</code></p>
-      </div>
-      <div class="form-row">
-        <input id="capstoneInput" class="input grow" type="text" value="Plan a 2-day Tokyo trip. Include weather and tell me what $200 is in yen." />
-        <button id="runCapstoneBtn" class="primary">Run capstone</button>
-      </div>
-      <div id="capstoneResult"></div>
-    </div>
-
-    <div class="lanes">
-      <div class="lane a">
-        <div class="lane-head">
-          <h2>Live A2A endpoint</h2>
-          <p class="stack"><code>POST /a2a</code></p>
-        </div>
-        <p class="legend">Discoverable card: <a href="/.well-known/agent-card.json" target="_blank" rel="noreferrer">/.well-known/agent-card.json ↗</a></p>
-        <div class="form-row">
-          <input id="a2aInput" class="input grow" type="text" value="My payment failed twice and I was charged anyway." />
-          <button id="runA2aBtn" class="primary">Send task</button>
-        </div>
-        <pre class="code-box" id="a2aResult">Click "Send task" to dispatch JSON-RPC 2.0 message/send…</pre>
-      </div>
-
-      <div class="lane b">
-        <div class="lane-head">
-          <h2>MCP tool belt tester</h2>
-          <p class="stack"><code>python -m harness_lab.mcp_server</code></p>
-        </div>
-        <div class="form-row">
-          <select id="toolSelect"></select>
-          <button id="runToolBtn" class="primary">Execute</button>
-        </div>
-        <textarea id="toolArgs" class="textarea" rows="3">{"order_id": "CR-1001"}</textarea>
-        <pre class="code-box" id="toolResult">Select a tool and run it directly…</pre>
-      </div>
-    </div>
-
-    <div class="lanes" style="margin-top:20px">
-      <div class="lane b">
-        <h3>Discovered Agent Skills</h3>
-        <div id="skillsList"></div>
-      </div>
-      <div class="lane a">
-        <h3>Durable File Memory Snapshot</h3>
-        <div id="memoryList"></div>
-      </div>
+      <p class="login-foot">Powered by Microsoft Agent Framework · Local &amp; Live Providers</p>
     </div>
   </section>
 
-  <p class="source">
-    Agent Harness Engineering · <a href="https://github.com/stds9308Rohan/Agent-Harness-Engineering" target="_blank" rel="noreferrer">stds9308Rohan/Agent-Harness-Engineering</a>
-    · Prior Cypher 2026 visual theme (<code>#161B36</code> / marigold <code>#F2B134</code> / teal <code>#3FD0C0</code>)
-  </p>
+  <!-- CHATGPT-STYLE WORKSPACE -->
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-mark">AH</div>
+          <span class="brand-name">Agent Harness</span>
+        </div>
+        <button id="newChatBtn" class="new-chat-btn" type="button">
+          <span aria-hidden="true">+</span>
+          <span>New chat</span>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll">
+        <div class="sidebar-group">
+          <div class="sidebar-label">Conversations</div>
+          <div id="chatHistory" class="sidebar-list"></div>
+        </div>
+
+        <div class="sidebar-group dev-only" id="devNavGroup">
+          <div class="sidebar-label">Developer Studio</div>
+          <nav class="sidebar-list" id="devNav">
+            <button class="nav-item active" data-tab="chat" type="button">Chat Workbench</button>
+            <button class="nav-item" data-tab="overview" type="button">Overview &amp; Roadmap</button>
+            <button class="nav-item" data-tab="race" type="button">Harness Race <span class="tag">M4</span></button>
+            <button class="nav-item" data-tab="orchestration" type="button">Multi-Agent Lab <span class="tag">M5</span></button>
+            <button class="nav-item" data-tab="evaluation" type="button">Evaluation &amp; CI <span class="tag">M6</span></button>
+            <button class="nav-item" data-tab="observability" type="button">Observability <span class="tag">M7</span></button>
+            <button class="nav-item" data-tab="capstone" type="button">Capstone, MCP &amp; A2A <span class="tag">M8</span></button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="profile-row">
+          <div class="avatar" id="roleAvatar">U</div>
+          <div class="profile-meta">
+            <div class="profile-name" id="roleName">User</div>
+            <div class="profile-sub" id="roleDesc">Standard workspace</div>
+          </div>
+        </div>
+        <div class="footer-actions">
+          <button id="switchRoleBtn" class="btn-white btn-sm" type="button">Switch role</button>
+          <button id="signOutBtn" class="btn-ghost btn-sm" type="button">Sign out</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Toggle sidebar">☰</button>
+          <span class="topbar-title" id="topbarTitle">Chat Workbench</span>
+        </div>
+        <div class="topbar-right">
+          <span class="status-badge"><span class="dot" id="modeDot"></span><span id="modeLabel">Loading…</span></span>
+          <span class="role-badge" id="topbarRole">User</span>
+          <a class="topbar-link dev-only" href="/.well-known/agent-card.json" target="_blank" rel="noreferrer">A2A Card</a>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- CHAT (default view for both User & Developer) -->
+        <section class="view active" id="tab-chat">
+          <div class="chat-wrap">
+            <div class="chat-stream" id="chatStream">
+              <div class="chat-empty" id="chatEmpty">
+                <div class="empty-mark">AH</div>
+                <h2 id="welcomeHeading">How can I help you today?</h2>
+                <p class="muted" id="welcomeSub">Ask about Contoso orders, plan a trip, route a support ticket, or search the project knowledge base.</p>
+                <div class="suggestion-grid" id="suggestionGrid"></div>
+              </div>
+            </div>
+
+            <div class="composer-wrap">
+              <form class="composer" id="chatForm">
+                <textarea id="chatInput" rows="1" placeholder="Message Agent Harness…" aria-label="Message Agent Harness"></textarea>
+                <button id="sendBtn" class="send-btn" type="submit" aria-label="Send message">↑</button>
+              </form>
+              <p class="composer-note">Agent Harness Engineering runs locally with zero API keys in demo mode, or live via your <code>.env</code> provider.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- OVERVIEW (Developer) -->
+        <section class="view" id="tab-overview">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Project Overview &amp; Roadmap</h2>
+                <p class="muted">Complete Microsoft Agent Framework runtime covering M1 through M8, local FastMCP server, A2A protocol endpoints, CI evaluation gate, and Docker hosting.</p>
+              </div>
+              <span class="pill-green">100% Complete</span>
+            </div>
+            <div class="kpi-grid" id="overviewKpis"></div>
+            <h3 class="section-heading">Architecture Pipeline</h3>
+            <div class="pipeline-strip">
+              <span>M1 Agent Loop</span><i>→</i>
+              <span>M2 Tools &amp; MCP</span><i>→</i>
+              <span>M3 Context &amp; Memory</span><i>→</i>
+              <span class="active-step">M4 Harness</span><i>→</i>
+              <span>M5 Multi-Agent</span><i>→</i>
+              <span>M6 Eval Gate</span><i>→</i>
+              <span>M7 Observability</span><i>→</i>
+              <span>M8 A2A &amp; Hosting</span>
+            </div>
+            <h3 class="section-heading">All 8 Modules</h3>
+            <div class="card-grid" id="moduleGrid"></div>
+          </div>
+        </section>
+
+        <!-- HARNESS RACE (Developer M4) -->
+        <section class="view" id="tab-race">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Plain Agent vs Agent Harness (M4)</h2>
+                <p class="muted">Recorded side-by-side run from <code>opening-demo/recordings/</code> on the 121-session Cypher 2026 agenda.</p>
+              </div>
+              <select id="raceSelect" class="control"></select>
+            </div>
+            <div id="raceContent" class="two-col"></div>
+          </div>
+        </section>
+
+        <!-- MULTI-AGENT LAB (Developer M5) -->
+        <section class="view" id="tab-orchestration">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Multi-Agent Orchestration Lab (M5)</h2>
+                <p class="muted">Execute real <code>WorkflowBuilder</code>, <code>SequentialBuilder</code>, <code>HandoffBuilder</code>, <code>GroupChatBuilder</code>, typed executors, and HITL approval gates.</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="form-row">
+                <label>
+                  Pattern
+                  <select id="orchPattern" class="control">
+                    <option value="sequential">SequentialBuilder (writer → reviewer)</option>
+                    <option value="revision_loop">Revision Loop (writer → reviewer → editor)</option>
+                    <option value="fan_out_fan_in">Fan-Out → Fan-In (optimist + skeptic + risk → editor)</option>
+                    <option value="typed_graph">Typed Executor Graph (upper → !!! → reverse + checkpoint)</option>
+                    <option value="handoff">HandoffBuilder (triage → billing / technical / refunds)</option>
+                    <option value="group_chat">GroupChatBuilder (architect, SRE, security)</option>
+                    <option value="hitl_approval">HITL Approval (research → gate → writer)</option>
+                  </select>
+                </label>
+                <label id="hitlWrap" class="hidden">
+                  Human Decision
+                  <select id="hitlApproved" class="control">
+                    <option value="true">Approve &amp; continue</option>
+                    <option value="false">Reject &amp; pause</option>
+                  </select>
+                </label>
+                <label class="grow">
+                  Prompt / Ticket / Text
+                  <input id="orchInput" class="control" type="text" value="Write a tagline for a budget-friendly eBike." />
+                </label>
+                <button id="runOrchBtn" class="btn-green" type="button">Run workflow</button>
+              </div>
+              <div class="btn-row">
+                <button class="btn-white btn-sm preset-btn" data-pattern="handoff" data-text="I want a refund for my damaged order." type="button">Refunds handoff</button>
+                <button class="btn-white btn-sm preset-btn" data-pattern="handoff" data-text="My login throws a 500 error and crashes." type="button">Tech handoff</button>
+                <button class="btn-white btn-sm preset-btn" data-pattern="typed_graph" data-text="hello world" type="button">Typed graph</button>
+                <button class="btn-white btn-sm preset-btn" data-pattern="fan_out_fan_in" data-text="Idea: a subscription service for refillable cleaning products." type="button">Fan-out / fan-in</button>
+              </div>
+            </div>
+            <div id="orchResult" class="stack-gap"></div>
+          </div>
+        </section>
+
+        <!-- EVALUATION (Developer M6) -->
+        <section class="view" id="tab-evaluation">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Contoso Retail Evaluation &amp; CI Gate (M6)</h2>
+                <p class="muted">Deterministic checks (<code>key_facts</code>, <code>no_hallucination</code>, <code>keyword_check</code>, tool verification) vs naive word overlap and <strong>BEFORE (vague)</strong> vs <strong>AFTER (improved)</strong>.</p>
+              </div>
+              <div class="btn-row" style="margin:0">
+                <label class="check-label">
+                  <input type="checkbox" id="evalExtended" checked />
+                  Extended cases (CR-1090+)
+                </label>
+                <button id="runEvalBtn" class="btn-green" type="button">Run evaluation</button>
+              </div>
+            </div>
+            <div id="evalResult" class="stack-gap"></div>
+          </div>
+        </section>
+
+        <!-- OBSERVABILITY (Developer M7) -->
+        <section class="view" id="tab-observability">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Observability, Guardrails &amp; Cost (M7)</h2>
+                <p class="muted">Test secret detection in <strong>redact</strong> or <strong>block</strong> mode, track token/USD cost accumulation, and inspect nested trace waterfalls.</p>
+              </div>
+            </div>
+            <div class="card">
+              <div class="form-row">
+                <label class="grow">
+                  Test Input Message
+                  <input id="guardInput" class="control" type="text" value="My password is hunter2 and API key is sk-demo1234567890. Email me at dev@example.com." />
+                </label>
+                <label>
+                  Guard Mode
+                  <select id="guardMode" class="control">
+                    <option value="redact">Redact (*** &amp; continue)</option>
+                    <option value="block">Block (short-circuit)</option>
+                  </select>
+                </label>
+                <button id="runGuardBtn" class="btn-green" type="button">Run check</button>
+                <button id="safeInputBtn" class="btn-white" type="button">Clean prompt</button>
+              </div>
+            </div>
+            <div id="guardResult" class="stack-gap"></div>
+          </div>
+        </section>
+
+        <!-- CAPSTONE, MCP & A2A (Developer M8) -->
+        <section class="view" id="tab-capstone">
+          <div class="lab-container">
+            <div class="page-head">
+              <div>
+                <h2>Capstone Harness, MCP &amp; A2A (M8)</h2>
+                <p class="muted">Run the TripPlanner <code>create_harness_agent</code>, invoke shared MCP tools directly, inspect skills/memory, and dispatch live A2A JSON-RPC requests.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>TripPlanner Capstone</h3>
+              <div class="form-row">
+                <input id="capstoneInput" class="control grow" type="text" value="Plan a 2-day Tokyo trip. Include weather and tell me what $200 is in yen." />
+                <button id="runCapstoneBtn" class="btn-green" type="button">Run capstone</button>
+              </div>
+              <div id="capstoneResult"></div>
+            </div>
+
+            <div class="two-col">
+              <div class="card">
+                <h3>Live A2A Endpoint (<code>POST /a2a</code>)</h3>
+                <p class="muted small">Agent Card: <a href="/.well-known/agent-card.json" target="_blank" rel="noreferrer">/.well-known/agent-card.json ↗</a></p>
+                <div class="form-row">
+                  <input id="a2aInput" class="control grow" type="text" value="My payment failed twice and I was charged anyway." />
+                  <button id="runA2aBtn" class="btn-green" type="button">Send task</button>
+                </div>
+                <pre class="code-box" id="a2aResult">Click "Send task" to dispatch JSON-RPC 2.0 message/send…</pre>
+              </div>
+
+              <div class="card">
+                <h3>MCP Tool Belt Tester</h3>
+                <div class="form-row">
+                  <select id="toolSelect" class="control grow"></select>
+                  <button id="runToolBtn" class="btn-green" type="button">Execute</button>
+                </div>
+                <textarea id="toolArgs" class="control mono" rows="3">{"order_id": "CR-1001"}</textarea>
+                <pre class="code-box" id="toolResult">Select a tool and run it directly…</pre>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="card">
+                <h3>Discovered Skills</h3>
+                <div id="skillsList"></div>
+              </div>
+              <div class="card">
+                <h3>Durable File Memory</h3>
+                <div id="memoryList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script src="/web/app.js"></script>
 </body>

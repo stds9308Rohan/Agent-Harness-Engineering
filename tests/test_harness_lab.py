@@ -147,6 +147,9 @@ class StudioApiTests(unittest.TestCase):
         self.assertEqual(r["output"], "!!!CBA")
         g = self.client.post("/api/observability/guard", json={"message": "my password is secret", "guard_mode": "block"}).json()
         self.assertEqual(g["guard_events"][0]["action"], "blocked")
+        c = self.client.post("/api/chat", json={"message": "Where is my order CR-1001?", "role": "user"}).json()
+        self.assertEqual(c["route"], "contoso-support")
+        self.assertIn("CR-1001", c["answer"])
         ev = self.client.post("/api/eval", json={"include_extended": True}).json()
         self.assertTrue(ev["ci_gate_passed"])
 

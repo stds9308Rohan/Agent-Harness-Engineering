@@ -1,0 +1,26 @@
+/* White & Dark Green professional theme for MkDocs */
+:root {
+  --md-primary-fg-color: #114b3a;
+  --md-primary-fg-color--light: #1e6b54;
+  --md-primary-fg-color--dark: #0d3a2d;
+  --md-accent-fg-color: #114b3a;
+  --md-default-bg-color: #ffffff;
+  --md-default-fg-color: #141c18;
+}
+
+.md-header {
+  background-color: #114b3a;
+  box-shadow: 0 1px 0 #e2e7e3;
+}
+
+.md-tabs {
+  background-color: #0d3a2d;
+}
+
+.md-typeset a {
+  color: #114b3a;
+}
+
+.md-typeset a:hover {
+  color: #0d3a2d;
+}
