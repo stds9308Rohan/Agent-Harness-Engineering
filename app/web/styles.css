@@ -121,18 +121,12 @@ a:hover { text-decoration: underline; }
   text-align: center;
 }
 
-.login-mark {
-  width: 48px;
-  height: 48px;
+.login-logo {
+  width: 56px;
+  height: 56px;
   margin: 0 auto 18px;
-  border-radius: 12px;
-  background: var(--green);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 17px;
-  letter-spacing: 0.02em;
-  display: grid;
-  place-items: center;
+  display: block;
+  border-radius: 13px;
 }
 
 .login-card h1 {
@@ -195,16 +189,12 @@ a:hover { text-decoration: underline; }
   gap: 10px;
   padding: 2px 6px;
 }
-.brand-mark {
+.brand-logo {
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  background: var(--green);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 12px;
-  display: grid;
-  place-items: center;
+  display: block;
+  flex-shrink: 0;
 }
 .brand-name { font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; }
 
@@ -380,16 +370,11 @@ a:hover { text-decoration: underline; }
   margin: 7vh auto 0;
   text-align: center;
 }
-.empty-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  background: var(--green);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 15px;
-  display: grid;
-  place-items: center;
+.empty-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: block;
   margin: 0 auto 16px;
 }
 .chat-empty h2 {
@@ -434,16 +419,11 @@ a:hover { text-decoration: underline; }
   white-space: pre-wrap;
   word-break: break-word;
 }
-.assistant-avatar {
+.assistant-logo {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: var(--green);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
+  display: block;
   flex-shrink: 0;
   margin-top: 2px;
 }

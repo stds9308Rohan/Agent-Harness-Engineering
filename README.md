@@ -1,10 +1,36 @@
-# Agent Harness Engineering
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="Agent Harness Engineering Logo" width="84" height="84" />
+</p>
 
-### Engineering the Runtime for Reliable AI Agents
+<h1 align="center">Agent Harness Engineering</h1>
+
+<p align="center">
+  <strong>Engineering the Runtime for Reliable AI Agents</strong><br/>
+  Microsoft Agent Framework · MCP · A2A · Multi-Agent Orchestration · Evaluation · Observability
+</p>
+
+<p align="center">
+  <a href="http://127.0.0.1:8000"><strong>Local Studio (localhost:8000)</strong></a> ·
+  <a href="http://127.0.0.1:8000/.well-known/agent-card.json">A2A Agent Card</a> ·
+  <a href="http://127.0.0.1:8000/health">Health Check</a> ·
+  <a href="docs/hosting.md">Hosting Guide</a>
+</p>
+
+---
 
 A complete, end-to-end engineering project built on the **Microsoft Agent Framework** (Python), covering every layer required to take an LLM from a single prompt to a reliable, orchestrated, evaluated, observable, and hostable agent runtime.
 
-**Project status:** Complete (100%) · All 8 modules + interactive Studio, MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
+**Project status:** Complete (100%) · All 8 modules + white & dark green ChatGPT-style Studio (with antigravity-dots login & User/Developer roles), MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
+
+## Links
+
+| Resource | URL |
+|---|---|
+| **Interactive Localhost Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
+| **Health Endpoint** | http://127.0.0.1:8000/health |
+| **A2A Agent Card** | http://127.0.0.1:8000/.well-known/agent-card.json |
+| **A2A JSON-RPC Endpoint** | `POST http://127.0.0.1:8000/a2a` |
+| **GitHub Repository** | https://github.com/stds9308Rohan/Agent-Harness-Engineering |
 
 ---
 

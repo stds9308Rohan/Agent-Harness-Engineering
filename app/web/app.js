@@ -259,7 +259,7 @@ function renderMessages() {
   if (!thread || !thread.messages.length) {
     stream.innerHTML = `
       <div class="chat-empty" id="chatEmpty">
-        <div class="empty-mark">AH</div>
+        <img class="empty-logo" src="/web/logo.svg" alt="Agent Harness Engineering" />
         <h2 id="welcomeHeading">${state.role === "developer" ? "Agent Harness Developer Workbench" : "How can I help you today?"}</h2>
         <p class="muted" id="welcomeSub">${
           state.role === "developer"
@@ -289,7 +289,7 @@ function renderMessages() {
           : "";
       return `
         <div class="msg-row assistant">
-          <div class="assistant-avatar">AH</div>
+          <img class="assistant-logo" src="/web/logo.svg" alt="Assistant" />
           <div class="assistant-body">
             <div class="assistant-text">${esc(m.text)}</div>
             ${chips ? `<div class="meta-row">${chips}</div>` : ""}
