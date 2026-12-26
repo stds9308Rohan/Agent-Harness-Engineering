@@ -20,7 +20,7 @@
 Agent Harness Engineering is a project where you learn and implement how to build AI agents that can do tasks reliably, use external tools, remember information, manage context, and coordinate multiple AI agents.
 A complete, end-to-end engineering project built on the **Microsoft Agent Framework** (Python), covering every layer required to take an LLM from a single prompt to a reliable, orchestrated, evaluated, observable, and hostable agent runtime.
 
-**Project status:** Complete (100%) · All 8 modules + white & dark green ChatGPT-style Studio (with antigravity-dots login & User/Developer roles), MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
+**Project status:** Complete (70%) · All 8 modules + white & dark green themed, MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
 
 ## Links
 
