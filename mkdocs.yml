@@ -1,12 +1,12 @@
-site_name: "Agent Harness for Enterprise: Engineering the Runtime for Reliable AI Agents"
+site_name: "Agent Harness Engineering: Runtime for Reliable AI Agents"
 site_description: >-
-  A one-day, hands-on workshop on building, optimizing, and operationalizing
-  AI agents with the open-source Microsoft Agent Framework (Python).
-site_author: "Cypher 2026 Workshop"
-site_url: "https://monuminu.github.io/Cypher-workshop26/"
+  Complete hands-on project on building, orchestrating, evaluating, observing,
+  and hosting reliable AI agents with the Microsoft Agent Framework (Python).
+site_author: "Rohan Naik"
+site_url: "https://stds9308rohan.github.io/Agent-Harness-Engineering/"
 
-repo_name: "monuminu/Cypher-workshop26"
-repo_url: "https://github.com/monuminu/Cypher-workshop26"
+repo_name: "stds9308Rohan/Agent-Harness-Engineering"
+repo_url: "https://github.com/stds9308Rohan/Agent-Harness-Engineering"
 edit_uri: "edit/main/docs/"
 
 theme:
@@ -77,3 +77,4 @@ nav:
       - "M6 · Evaluating & Optimizing": modules/06-evaluation.ipynb
       - "M7 · Operationalizing": modules/07-operationalize.ipynb
       - "M8 · Capstone & Hosting": modules/08-capstone.ipynb
+  - Hosting, MCP & A2A: hosting.md

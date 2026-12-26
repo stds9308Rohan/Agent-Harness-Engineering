@@ -1,0 +1,29 @@
+{
+  "_readme": "Extended evaluation cases completing the M6 'Your turn' exercises (adds CR-1090 processing, CR-1118 in-transit, and CR-1125 cancelled checks without altering the original 6-case workshop baseline).",
+  "cases": [
+    {
+      "id": "return_processing_order",
+      "query": "Can I return CR-1090?",
+      "expected_output": "No - order CR-1090 is still processing and the 30-day return window under policy CONTOSO-RET-30 starts at delivery.",
+      "expected_tools": [{"name": "check_return_eligibility", "arguments": {"order_id": "CR-1090"}}],
+      "must_mention": [["cr-1090"], ["processing"], ["not eligible", "cannot be returned", "starts at delivery"], ["30-day", "30 day"]],
+      "must_not_mention": ["fleetex", "railpost"]
+    },
+    {
+      "id": "status_in_transit",
+      "query": "Track order CR-1118 please.",
+      "expected_output": "Order CR-1118 is in transit with RailPost, estimated delivery 2026-03-20.",
+      "expected_tools": [{"name": "lookup_order", "arguments": {"order_id": "CR-1118"}}],
+      "must_mention": [["cr-1118"], ["in transit"], ["railpost"], ["2026-03-20", "march 20"]],
+      "must_not_mention": ["fleetex"]
+    },
+    {
+      "id": "status_cancelled",
+      "query": "What happened to order CR-1125?",
+      "expected_output": "Order CR-1125 (Lumen Desk Lamp) is cancelled with no carrier assigned.",
+      "expected_tools": [{"name": "lookup_order", "arguments": {"order_id": "CR-1125"}}],
+      "must_mention": [["cr-1125"], ["cancelled"], ["lumen desk lamp"]],
+      "must_not_mention": ["fleetex", "railpost"]
+    }
+  ]
+}

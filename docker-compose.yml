@@ -1,0 +1,11 @@
+services:
+  studio:
+    build: .
+    container_name: agent-harness-studio
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - TRACE_BACKEND=none
+    restart: unless-stopped

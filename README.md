@@ -2,159 +2,136 @@
 
 ### Engineering the Runtime for Reliable AI Agents
 
-An engineering-focused project exploring how to build, structure, evaluate, and operationalize reliable AI agents using the **Microsoft Agent Framework** and Python.
+A complete, end-to-end engineering project built on the **Microsoft Agent Framework** (Python), covering every layer required to take an LLM from a single prompt to a reliable, orchestrated, evaluated, observable, and hostable agent runtime.
 
-This repository contains hands-on implementations, experiments, and learning modules developed through the IIT Bombay Agentic AI workshop (2026), with ongoing independent development and extensions.
-
-**Project status:** In active development · Approximately 40% complete
+**Project status:** Complete (100%) · All 8 modules + interactive Studio, MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
 
 ---
 
-## Overview
+## Core Modules (M1 – M8)
 
-Building an AI agent involves more than connecting an LLM to a prompt. Reliable agent systems require structured execution, tool integration, context management, memory, orchestration, evaluation, and observability.
+| Module | Engineering Focus | Implementation |
+|---|---|---|
+| **M1** | First Agent — Agent loops & streaming | [`01-first-agent.ipynb`](docs/modules/01-first-agent.ipynb) |
+| **M2** | Tools — Function calling, approvals & local MCP server | [`02-tools.ipynb`](docs/modules/02-tools.ipynb) · [`harness_lab/mcp_server.py`](harness_lab/mcp_server.py) |
+| **M3** | Context Engineering — Sessions, memory, skills & compaction | [`03-context-engineering.ipynb`](docs/modules/03-context-engineering.ipynb) |
+| **M4** | Agent Harness — `create_harness_agent`, todos, modes & loop | [`04-agent-harness.ipynb`](docs/modules/04-agent-harness.ipynb) · [`opening-demo/`](opening-demo/README.md) |
+| **M5** | Multi-Agent Orchestration — Sequential, Fan-out/Fan-in, Revision Loop, Typed Graph, Handoff, Group Chat & HITL | [`05-orchestration.ipynb`](docs/modules/05-orchestration.ipynb) · [`harness_lab/orchestration.py`](harness_lab/orchestration.py) |
+| **M6** | Evaluation & Optimization — Golden dataset, extended cases (`CR-1090`), vague vs improved & CI gate | [`06-evaluation.ipynb`](docs/modules/06-evaluation.ipynb) · [`harness_lab/evaluation.py`](harness_lab/evaluation.py) · [`scripts/run_eval.py`](scripts/run_eval.py) |
+| **M7** | Operationalization & Observability — Token/cost accumulator, secret redact/block guardrails & trace waterfall | [`07-operationalize.ipynb`](docs/modules/07-operationalize.ipynb) · [`harness_lab/middleware.py`](harness_lab/middleware.py) |
+| **M8** | Capstone, Hosting & A2A — TripPlanner harness, A2A Agent Card/JSON-RPC, Studio UI & Docker | [`08-capstone.ipynb`](docs/modules/08-capstone.ipynb) · [`harness_lab/capstone.py`](harness_lab/capstone.py) · [`harness_lab/a2a.py`](harness_lab/a2a.py) · [`app/`](app/server.py) |
 
-This project explores the engineering foundations behind those systems, progressing from basic agent execution to more advanced agent architectures.
+---
 
-## Core Learning Areas
+## Quick Start
 
-| Module | Engineering Focus |
-|---|---|
-| 01 | First Agent — Agent loops and streaming |
-| 02 | Tools — Function calling and MCP |
-| 03 | Context Engineering — Sessions and memory |
-| 04 | Agent Harness — Structured agent execution |
-| 05 | Multi-Agent Orchestration |
-| 06 | Agent Evaluation and Optimization |
-| 07 | Operationalization and Observability |
-| 08 | Capstone and Hosting |
-
-## Technology Stack
-
-- **Language:** Python 3.12
-- **Agent Framework:** Microsoft Agent Framework
-- **AI Providers:** Azure AI Foundry, OpenAI, Azure OpenAI, Anthropic, Ollama, AWS Bedrock, Google Gemini
-- **Development:** Jupyter Notebook
-- **Agent Integration:** MCP
-- **Documentation:** MkDocs
-- **Evaluation:** Custom evaluation workflows
-- **CI/CD:** GitHub Actions
-
-## Architecture
-
-The project explores a modular agent-engineering workflow:
-
-1. Model connectivity and configuration
-2. Agent initialization and execution
-3. Tool integration and function calling
-4. Context and memory management
-5. Agent orchestration
-6. Evaluation and optimization
-7. Observability and deployment
-
-The provider configuration is designed to support multiple model backends without requiring the entire application to be rewritten.
-
-## Repository Structure
-
-```text
-Agent-Harness-Engineering/
-│
-├── docs/
-│   └── modules/
-│       ├── 01-first-agent.ipynb
-│       ├── 02-tools.ipynb
-│       ├── 03-context-engineering.ipynb
-│       ├── 04-agent-harness.ipynb
-│       └── agent-file-memory/
-│
-├── eval/
-├── opening-demo/
-├── scripts/
-├── skills/
-├── slides/
-├── tests/
-├── workshop_utils/
-│
-├── .github/
-├── .env.example
-├── pyproject.toml
-├── mkdocs.yml
-└── README.md
-```
-
-## Getting Started
-
-### 1. Clone the repository
+### 1. Launch the Interactive Studio (zero API keys required)
 
 ```bash
-git clone https://github.com/stds9308Rohan/Agent-Harness-Engineering.git
-cd Agent-Harness-Engineering
+python -m app.server
 ```
 
-### 2. Create a Python environment
+Open **http://127.0.0.1:8000** in your browser.
+
+The Studio runs real Microsoft Agent Framework agents, workflows, evaluators, middleware, MCP tools, and A2A endpoints locally. It automatically supports **Local Demo Mode** (via `harness_lab.demo_client.LocalDemoChatClient`) when no cloud API keys are set, and live providers when configured in `.env`.
+
+### 2. Run the automated tests
 
 ```bash
-uv venv --python 3.12 .venv
+python -m unittest tests/test_harness_lab.py -v
 ```
 
-Activate on Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
+### 3. Run the Contoso Retail CI quality gate (M6)
 
 ```bash
-uv pip install -e ".[docs]"
+python scripts/run_eval.py --extended --json eval_report.json
 ```
 
-### 4. Configure environment variables
+### 4. Start the local MCP server (M2 / Lab 2)
 
-```powershell
-Copy-Item .env.example .env
+```bash
+python -m harness_lab.mcp_server
 ```
 
-Configure the required model provider and credentials in `.env`.
+### 5. Inspect & call the A2A Protocol endpoints (M8 / Lab 4)
 
-**Important:** Never commit API keys, credentials, or private environment files.
+- Agent Card: `GET http://127.0.0.1:8000/.well-known/agent-card.json`
+- JSON-RPC 2.0: `POST http://127.0.0.1:8000/a2a` (`message/send`, `tasks/get`, `tasks/list`, `tasks/cancel`)
 
-### 5. Launch the documentation site
+### 6. Build or serve documentation
 
 ```bash
 mkdocs serve
 ```
 
-Open `http://127.0.0.1:8000` in your browser.
+### 7. Docker deployment
 
-For notebook-based development, open the relevant notebook inside `docs/modules/`.
+```bash
+docker compose up --build
+```
 
-Refer to the repository's setup documentation for provider-specific configuration.
+See [`docs/hosting.md`](docs/hosting.md) for full API and deployment details.
+
+---
+
+## Repository Structure
+
+```text
+Agent-Harness-Engineering/
+├── app/                     # Interactive localhost Studio (Starlette + Uvicorn)
+│   ├── server.py
+│   └── web/                 # Dashboard UI (Overview, Race Replay, M5, M6, M7, M8)
+├── harness_lab/             # Reusable production Python package
+│   ├── tools.py             # 7 shared @tool functions (orders, returns, weather, currency, units, KB, agenda)
+│   ├── demo_client.py       # Offline Agent Framework BaseChatClient + live provider resolver
+│   ├── orchestration.py     # Sequential, Revision Loop, Fan-out/Fan-in, Typed Graph, Handoff, GroupChat, HITL
+│   ├── evaluation.py        # Fact-based evaluators, refusal checks, vague vs improved, CI gate
+│   ├── middleware.py        # Usage/cost accumulator, secret redact/block guard, trace waterfall recorder
+│   ├── capstone.py          # M8 TripPlanner create_harness_agent + skills & memory inventory
+│   ├── mcp_server.py        # Local FastMCP stdio server
+│   └── a2a.py               # A2A Agent Card + JSON-RPC 2.0 handler & task store
+├── docs/                    # MkDocs site + M1–M8 notebooks + hosting guide
+├── eval/                    # Contoso catalog + 6 core golden cases + 3 extended cases (CR-1090+)
+├── opening-demo/            # Cypher 2026 live/recorded Plain Agent vs Harness Race
+├── scripts/                 # Notebook generators, verifier & scripts/run_eval.py CI gate
+├── skills/                  # Open Agent Skills (unit-converter)
+├── tests/                   # Unit, integration, A2A, MCP, Studio & tracing tests
+├── workshop_utils/          # Provider-agnostic client & optional OTel tracing helpers
+├── Dockerfile               # Containerized Studio + A2A service
+├── docker-compose.yml       # One-command container launch
+└── .github/workflows/       # Docs deployment + CI verification & eval gate
+```
+
+---
 
 ## Development Roadmap
 
 - [x] Repository setup and GitHub publication
-- [x] Initial agent implementation modules
-- [x] Tool integration learning modules
-- [x] Context engineering modules
-- [x] Initial agent harness module
-- [ ] Advanced multi-agent orchestration
-- [ ] Agent evaluation and optimization
-- [ ] Production-oriented observability
-- [ ] Capstone integration and deployment
-
-*Roadmap reflects the current development plan and will be updated as implementation progresses.*
-
-## Project Background
-
-Developed as part of the **IIT Bombay Agentic AI Workshop 2026**, with continued independent exploration of agent harness engineering, reliable AI systems, and multi-agent architectures.
-
-The original workshop material and its authors are acknowledged as the foundation of this project.
-
-**Original workshop:** [Cypher Workshop 2026](https://github.com/monuminu/Cypher-workshop26)
+- [x] Initial agent implementation modules (M1)
+- [x] Tool integration & local FastMCP server (M2)
+- [x] Context engineering modules, skills & durable memory (M3)
+- [x] Agent harness module & recorded Cypher 2026 race viewer (M4)
+- [x] Advanced multi-agent orchestration — Sequential, Fan-out/Fan-in, Revision Loop, Typed Graph, Handoff, Group Chat & HITL (M5)
+- [x] Agent evaluation, extended golden cases (`CR-1090`) & CI quality gate (M6)
+- [x] Production-oriented observability — token/cost tracking, secret redact/block guardrails & trace waterfall (M7)
+- [x] Capstone integration, A2A protocol, Docker hosting & localhost Studio (M8)
 
 ---
 
+## Technology Stack
+
+- **Language:** Python 3.10–3.13
+- **Agent Framework:** Microsoft Agent Framework (`agent-framework-core`, `agent-framework-orchestrations`, `agent-framework-foundry`, `agent-framework-openai`)
+- **Protocols:** MCP (`mcp` / `FastMCP`), A2A (`/.well-known/agent-card.json` + JSON-RPC 2.0)
+- **Web Runtime:** Starlette + Uvicorn (Studio & A2A host)
+- **Observability:** OpenTelemetry + local waterfall `TraceRecorder` + middleware
+- **Docs & CI:** MkDocs Material, GitHub Actions, Docker
+
+---
+
+## Project Background
+
+Originally started through the **IIT Bombay Agentic AI Workshop 2026** (built on [Cypher Workshop 2026](https://github.com/monuminu/Cypher-workshop26)), extended into a complete, runnable, observable, and hostable Agent Harness Engineering platform.
+
 **Author:** Rohan Naik  
 **GitHub:** [@stds9308Rohan](https://github.com/stds9308Rohan)
-
