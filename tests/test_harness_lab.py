@@ -155,8 +155,21 @@ class StudioApiTests(unittest.TestCase):
         self.assertIn("360", m["answer"])
         u = self.client.post("/api/chat", json={"message": "26.2 mi to km"}).json()
         self.assertIn("42.16 km", u["answer"])
-        q = self.client.post("/api/chat", json={"message": "Explain RAG"}).json()
-        self.assertIn("Retrieval-Augmented Generation", q["answer"])
+        q = self.client.post("/api/chat", json={"message": "Explain RAG", "model": "gslv"}).json()
+        self.assertIn("RAG", q["answer"])
+        self.assertEqual(q["model_label"], "GSLV")
+        ms = self.client.get("/api/models").json()
+        self.assertEqual([m["id"] for m in ms["models"]], ["pslv", "gslv", "gslv-turbo"])
+        pslv = self.client.post("/api/chat", json={"message": "25 * 48", "model": "pslv"}).json()
+        self.assertEqual(pslv["model_label"], "PSLV")
+        self.assertIn("1,200", pslv["answer"])
+        quad = self.client.post("/api/chat", json={"message": "Solve x^2 - 5x + 6 = 0", "model": "gslv"}).json()
+        self.assertIn("x₁ = 3", quad["answer"])
+        self.assertIn("x₂ = 2", quad["answer"])
+        turbo = self.client.post("/api/chat", json={"message": "Explain dynamic programming with knapsack", "model": "gslv-turbo"}).json()
+        self.assertEqual(turbo["model_label"], "GSLV Turbo")
+        self.assertIn("Deep Analysis (GSLV Turbo)", turbo["answer"])
+        self.assertGreaterEqual(turbo["response_time_ms"], 700)
         n = self.client.post(
             "/api/chat",
             json={"message": "What is my name?", "history": [{"sender": "user", "text": "My name is Rohan"}]},

@@ -78,7 +78,16 @@
       <header class="topbar">
         <div class="topbar-left">
           <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Toggle sidebar">☰</button>
-          <span class="topbar-title" id="topbarTitle">Chat Workbench</span>
+          <span class="topbar-title" id="topbarTitle">Assistant</span>
+          <!-- Model Selector (ChatGPT-style, User Login ONLY) -->
+          <div class="model-picker user-only" id="modelPicker">
+            <button id="modelPickerBtn" class="model-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span id="activeModelLabel">GSLV</span>
+              <span class="model-tier" id="activeModelTier">Moderate</span>
+              <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="model-menu hidden" id="modelMenu" role="listbox" aria-label="Select model"></div>
+          </div>
         </div>
         <div class="topbar-right">
           <span class="status-badge"><span class="dot" id="modeDot"></span><span id="modeLabel">Loading…</span></span>
@@ -105,7 +114,7 @@
                 <textarea id="chatInput" rows="1" placeholder="Message Agent Harness…" aria-label="Message Agent Harness"></textarea>
                 <button id="sendBtn" class="send-btn" type="submit" aria-label="Send message">↑</button>
               </form>
-              <p class="composer-note">Agent Harness Engineering runs locally with zero API keys in demo mode, or live via your <code>.env</code> provider.</p>
+              <p class="composer-note" id="composerNote">Active model: <strong>GSLV</strong> · Switch between <strong>PSLV</strong> (fast), <strong>GSLV</strong> (math/DSA/CS), and <strong>GSLV Turbo</strong> (deep reasoning) above.</p>
             </div>
           </div>
         </section>

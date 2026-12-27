@@ -248,8 +248,14 @@ async def api_capstone(request: Request) -> JSONResponse:
     return JSONResponse(res)
 
 
+async def api_models(_: Request) -> JSONResponse:
+    from harness_lab.assistant import list_models
+
+    return JSONResponse({"models": list_models(), "default": "gslv"})
+
+
 async def api_chat(request: Request) -> JSONResponse:
-    """ChatGPT-style User chatbot endpoint: live LLM first (if .env set) + smart local assistant."""
+    """ChatGPT-style User chatbot endpoint supporting PSLV / GSLV / GSLV Turbo."""
     try:
         body = await request.json()
     except Exception:
@@ -258,11 +264,12 @@ async def api_chat(request: Request) -> JSONResponse:
     if not message:
         return JSONResponse({"error": "Message cannot be empty"}, status_code=400)
     history = body.get("history") if isinstance(body.get("history"), list) else []
+    model = str(body.get("model") or "gslv")
     prefer_live = bool(body.get("live", True))
 
     from harness_lab.assistant import run_assistant_chat
 
-    res = await run_assistant_chat(message, history=history, prefer_live=prefer_live)
+    res = await run_assistant_chat(message, model=model, history=history, prefer_live=prefer_live)
     return JSONResponse(res)
 
 
@@ -365,6 +372,7 @@ routes = [
     Route("/api/eval", api_eval, methods=["POST"]),
     Route("/api/observability/guard", api_guard_test, methods=["POST"]),
     Route("/api/capstone", api_capstone, methods=["POST"]),
+    Route("/api/models", api_models),
     Route("/api/chat", api_chat, methods=["POST"]),
     Route("/api/tools/run", api_tool_run, methods=["POST"]),
     Route("/api/race/summary/{name}", api_race_summary),

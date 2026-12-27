@@ -3,6 +3,12 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const state = {
   role: localStorage.getItem("ahe_role") || null, // "user" | "developer" | null
+  model: localStorage.getItem("ahe_model") || "gslv", // "pslv" | "gslv" | "gslv-turbo"
+  models: [
+    { id: "pslv", label: "PSLV", tier: "Low · Fast", description: "Quick, concise answers for simple questions and lookups." },
+    { id: "gslv", label: "GSLV", tier: "Moderate · Technical", description: "Complex math, DSA, computer science, and software engineering." },
+    { id: "gslv-turbo", label: "GSLV Turbo", tier: "High · Deep Reasoning", description: "Deepest analysis for tough architecture, algorithms, and complex problems." },
+  ],
   overview: null,
   threads: [],
   activeThreadId: null,
@@ -18,11 +24,66 @@ const state = {
 };
 
 const SUGGESTIONS = [
-  ["Ask anything", "Explain RAG in simple terms"],
-  ["Track an order", "Where is my order CR-1001?"],
-  ["Math & conversions", "15% of 2400"],
-  ["Plan a trip", "Plan a 2-day Tokyo trip with weather and $200 in yen."],
+  ["Simple Q&A (PSLV)", "25 * 48"],
+  ["Complex Math (GSLV)", "Solve x^2 - 5x + 6 = 0"],
+  ["DSA & Code (GSLV)", "Explain dynamic programming with 0/1 knapsack"],
+  ["Deep Design (GSLV Turbo)", "How do I design a scalable system with caching and CAP theorem?"],
 ];
+
+function getActiveModel() {
+  return state.models.find((m) => m.id === state.model) || state.models[1] || state.models[0];
+}
+
+function setActiveModel(modelId) {
+  if (!state.models.some((m) => m.id === modelId)) return;
+  state.model = modelId;
+  localStorage.setItem("ahe_model", modelId);
+  renderModelPicker();
+  $("#modelMenu")?.classList.add("hidden");
+  $("#modelPickerBtn")?.setAttribute("aria-expanded", "false");
+}
+
+function renderModelPicker() {
+  const cur = getActiveModel();
+  if (!cur) return;
+  if ($("#activeModelLabel")) $("#activeModelLabel").textContent = cur.label;
+  if ($("#activeModelTier")) $("#activeModelTier").textContent = cur.tier.split("·")[0].trim();
+  if ($("#composerNote")) {
+    $("#composerNote").innerHTML = `Active model: <strong>${esc(cur.label)}</strong> (${esc(cur.tier)}) · ${esc(cur.description)}`;
+  }
+  const menu = $("#modelMenu");
+  if (!menu) return;
+  menu.innerHTML = state.models
+    .map(
+      (m) => `
+      <button class="model-option ${m.id === cur.id ? "active" : ""}" role="option" aria-selected="${m.id === cur.id}" data-model="${esc(m.id)}" type="button">
+        <div>
+          <strong>${esc(m.label)} <span class="muted small">· ${esc(m.tier)}</span></strong>
+          <small>${esc(m.description)}</small>
+        </div>
+        <span class="model-check">${m.id === cur.id ? "✓" : ""}</span>
+      </button>`
+    )
+    .join("");
+  $$("#modelMenu .model-option").forEach((btn) =>
+    btn.addEventListener("click", () => setActiveModel(btn.dataset.model))
+  );
+}
+
+async function loadModels() {
+  try {
+    const data = await apiJson("/api/models");
+    if (Array.isArray(data.models) && data.models.length) {
+      state.models = data.models;
+      if (!state.models.some((m) => m.id === state.model)) {
+        state.model = data.default || "gslv";
+      }
+    }
+  } catch (_e) {
+    // Keep defaults if offline during initial load.
+  }
+  renderModelPicker();
+}
 
 function renderMarkdown(md) {
   let text = esc(md || "");
@@ -221,6 +282,7 @@ function applyRole(role) {
   $("#topbarRole").textContent = isDev ? "Developer" : "User";
 
   if (!state.overview) loadOverview();
+  renderModelPicker();
 
   if (isDev) {
     // Developer login: studio labs ONLY (no chatbot).
@@ -342,22 +404,25 @@ function renderMessages() {
         return `<div class="msg-row user"><div class="user-bubble">${esc(m.text)}</div></div>`;
       }
       if (m.thinking) {
+        const cur = getActiveModel();
+        const label = cur && cur.id === "gslv-turbo" ? `${cur.label} is reasoning deeply…` : `${cur ? cur.label : "Assistant"} is thinking…`;
         return `
         <div class="msg-row assistant">
           <img class="assistant-logo" src="/web/logo.svg" alt="Assistant" />
           <div class="assistant-body">
-            <div class="typing-dots"><i></i><i></i><i></i><span>Thinking…</span></div>
+            <div class="typing-dots"><i></i><i></i><i></i><span>${esc(label)}</span></div>
           </div>
         </div>`;
       }
       const chips = (m.tools_used || []).map((t) => `<span class="meta-chip">${esc(t)}</span>`).join("");
+      const modelChip = m.model_label ? `<span class="model-chip">${esc(m.model_label)}</span>` : "";
       const timeChip = m.response_time_ms !== undefined ? `<span class="time-chip">⏱ ${esc(formatDuration(m.response_time_ms))}</span>` : "";
       return `
         <div class="msg-row assistant">
           <img class="assistant-logo" src="/web/logo.svg" alt="Assistant" />
           <div class="assistant-body">
             <div class="assistant-text">${renderMarkdown(m.text)}</div>
-            ${chips || timeChip ? `<div class="meta-row">${chips}${timeChip}</div>` : ""}
+            ${modelChip || chips || timeChip ? `<div class="meta-row">${modelChip}${chips}${timeChip}</div>` : ""}
           </div>
         </div>`;
     })
@@ -395,13 +460,14 @@ async function submitChat() {
   try {
     const res = await apiJson("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ message: text, history: priorHistory, live: true }),
+      body: JSON.stringify({ message: text, model: state.model, history: priorHistory, live: true }),
     });
     const clientMs = performance.now() - tStart;
     thread.messages.pop();
     thread.messages.push({
       sender: "assistant",
       text: res.answer || res.error || "Sorry, I couldn't generate a response. Please try again.",
+      model_label: res.model_label || getActiveModel().label,
       tools_used: res.tools_used || [],
       response_time_ms: res.response_time_ms ?? clientMs,
     });
@@ -715,7 +781,22 @@ $("#toolSelect").addEventListener("change", (e) => {
 });
 $("#runToolBtn").addEventListener("click", runTool);
 
+$("#modelPickerBtn")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const menu = $("#modelMenu");
+  const opening = menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", !opening);
+  $("#modelPickerBtn").setAttribute("aria-expanded", String(opening));
+});
+document.addEventListener("click", (e) => {
+  if (!$("#modelPicker")?.contains(e.target)) {
+    $("#modelMenu")?.classList.add("hidden");
+    $("#modelPickerBtn")?.setAttribute("aria-expanded", "false");
+  }
+});
+
 initAntigravityDots();
+loadModels();
 if (state.role) {
   applyRole(state.role);
 }
