@@ -249,7 +249,7 @@ async def api_capstone(request: Request) -> JSONResponse:
 
 
 async def api_chat(request: Request) -> JSONResponse:
-    """Unified ChatGPT-style endpoint routing messages to the right real harness_lab capability."""
+    """ChatGPT-style User chatbot endpoint: live LLM first (if .env set) + smart local assistant."""
     try:
         body = await request.json()
     except Exception:
@@ -257,119 +257,13 @@ async def api_chat(request: Request) -> JSONResponse:
     message = str(body.get("message") or "").strip()
     if not message:
         return JSONResponse({"error": "Message cannot be empty"}, status_code=400)
-    role = "developer" if body.get("role") == "developer" else "user"
-    prefer_live = bool(body.get("live", False))
-    client, mode = resolve_chat_client(prefer_live=prefer_live)
-    low = message.lower()
+    history = body.get("history") if isinstance(body.get("history"), list) else []
+    prefer_live = bool(body.get("live", True))
 
-    from harness_lab.evaluation import SUPPORT_INSTRUCTIONS
-    from harness_lab.tools import check_return_eligibility, lookup_order, search_conference_sessions, search_knowledge_base
+    from harness_lab.assistant import run_assistant_chat
 
-    recorder = TraceRecorder("studio-chat")
-    acc = UsageAccumulator()
-    guard_log = GuardLog()
-    chat_mw, tool_mw = create_tracing_middleware(recorder, agent_name="HarnessChat")
-    usage_mw = create_usage_middleware(acc, agent_name="HarnessChat")
-    guard_mw = create_secret_guard_middleware(mode="redact", guard_log=guard_log, recorder=recorder)
-
-    sid, t0 = recorder.start_span("chat:request", "workflow")
-    route_label = "general"
-    tools_used: list[str] = []
-    answer = ""
-    extra: dict[str, Any] = {}
-
-    if any(k in low for k in ("password", "sk-", "bearer ", "api key", "api_key")):
-        route_label = "guardrail"
-        agent = Agent(
-            client=client,
-            name="GuardedAssistant",
-            instructions="You are a concise, security-conscious enterprise assistant.",
-            middleware=[guard_mw, usage_mw, chat_mw, tool_mw],
-        )
-        resp = await agent.run(message)
-        answer = (resp.text or "").strip()
-        extra["guard_events"] = guard_log.to_list()
-    elif "cr-" in low or ("order" in low and any(c.isdigit() for c in low)):
-        route_label = "contoso-support"
-        tools_used = ["lookup_order" if "return" not in low else "check_return_eligibility"]
-        agent = Agent(
-            client=client,
-            name="ContosoSupport",
-            instructions=SUPPORT_INSTRUCTIONS,
-            tools=[lookup_order, check_return_eligibility],
-            middleware=[guard_mw, usage_mw, chat_mw, tool_mw],
-        )
-        resp = await agent.run(message)
-        answer = (resp.text or "").strip()
-    elif any(k in low for k in ("trip", "tokyo", "kyoto", "seattle", "bengaluru", "weather", "yen", "jpy", "inr", "eur", "currency")):
-        route_label = "capstone-trip-planner"
-        cap = await run_capstone_trip_planner(message, guard_mode="redact", client=client)
-        answer = cap["answer"]
-        tools_used = ["get_weather", "convert_currency"]
-        recorder.end_span(sid, "chat:request", "workflow", t0)
-        return JSONResponse(
-            {
-                "role": role,
-                "route": route_label,
-                "mode": mode,
-                "answer": answer,
-                "tools_used": tools_used,
-                "usage": cap["usage"],
-                "trace": cap["trace"],
-                "quality_gate": cap["quality_gate"],
-            }
-        )
-    elif any(k in low for k in ("refund", "payment", "charged", "billing", "500", "crash", "login error")):
-        route_label = "multi-agent-handoff"
-        hf = await run_handoff_support(message, client=client)
-        answer = hf["steps"][-1]["text"] if hf["steps"] else "Ticket routed to specialist team."
-        tools_used = [f"handoff_to_{hf['routed_to']}"]
-        recorder.end_span(sid, "chat:request", "workflow", t0)
-        return JSONResponse(
-            {
-                "role": role,
-                "route": route_label,
-                "routed_to": hf["routed_to"],
-                "mode": mode,
-                "answer": answer,
-                "tools_used": tools_used,
-                "usage": hf["usage"],
-                "trace": hf["trace"],
-            }
-        )
-    elif any(k in low for k in ("session", "cypher", "talk", "workshop", "schedule")):
-        route_label = "conference-search"
-        tools_used = ["search_conference_sessions"]
-        hits = search_conference_sessions.func(message)
-        answer = f"Here are matching Cypher 2026 sessions:\n\n{hits}"
-    elif any(k in low for k in ("policy", "return window", "mcp", "a2a", "harness", "evaluation", "observability", "module")):
-        route_label = "knowledge-base"
-        tools_used = ["search_knowledge_base"]
-        hits = search_knowledge_base.func(message)
-        answer = f"From the project knowledge base:\n\n{hits}"
-    else:
-        agent = Agent(
-            client=client,
-            name="HarnessAssistant",
-            instructions="You are a concise, helpful enterprise AI assistant built with Microsoft Agent Framework.",
-            middleware=[guard_mw, usage_mw, chat_mw, tool_mw],
-        )
-        resp = await agent.run(message)
-        answer = (resp.text or "").strip()
-
-    recorder.end_span(sid, "chat:request", "workflow", t0)
-    return JSONResponse(
-        {
-            "role": role,
-            "route": route_label,
-            "mode": mode,
-            "answer": answer,
-            "tools_used": tools_used,
-            "usage": acc.summary(),
-            "trace": recorder.to_dict(),
-            **extra,
-        }
-    )
+    res = await run_assistant_chat(message, history=history, prefer_live=prefer_live)
+    return JSONResponse(res)
 
 
 async def api_tool_run(request: Request) -> JSONResponse:

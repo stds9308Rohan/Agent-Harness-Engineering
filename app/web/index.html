@@ -34,14 +34,14 @@
           <img class="brand-logo" src="/web/logo.svg" alt="Agent Harness Engineering" />
           <span class="brand-name">Agent Harness</span>
         </div>
-        <button id="newChatBtn" class="new-chat-btn" type="button">
+        <button id="newChatBtn" class="new-chat-btn user-only" type="button">
           <span aria-hidden="true">+</span>
           <span>New chat</span>
         </button>
       </div>
 
       <div class="sidebar-scroll">
-        <div class="sidebar-group">
+        <div class="sidebar-group user-only" id="userChatGroup">
           <div class="sidebar-label">Conversations</div>
           <div id="chatHistory" class="sidebar-list"></div>
         </div>
@@ -49,8 +49,7 @@
         <div class="sidebar-group dev-only" id="devNavGroup">
           <div class="sidebar-label">Developer Studio</div>
           <nav class="sidebar-list" id="devNav">
-            <button class="nav-item active" data-tab="chat" type="button">Chat Workbench</button>
-            <button class="nav-item" data-tab="overview" type="button">Overview &amp; Roadmap</button>
+            <button class="nav-item active" data-tab="overview" type="button">Overview &amp; Roadmap</button>
             <button class="nav-item" data-tab="race" type="button">Harness Race <span class="tag">M4</span></button>
             <button class="nav-item" data-tab="orchestration" type="button">Multi-Agent Lab <span class="tag">M5</span></button>
             <button class="nav-item" data-tab="evaluation" type="button">Evaluation &amp; CI <span class="tag">M6</span></button>
@@ -89,8 +88,8 @@
       </header>
 
       <main class="content">
-        <!-- CHAT (default view for both User & Developer) -->
-        <section class="view active" id="tab-chat">
+        <!-- CHAT (User Login ONLY) -->
+        <section class="view user-only" id="tab-chat">
           <div class="chat-wrap">
             <div class="chat-stream" id="chatStream">
               <div class="chat-empty" id="chatEmpty">

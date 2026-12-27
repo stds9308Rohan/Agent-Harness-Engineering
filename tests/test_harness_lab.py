@@ -150,6 +150,18 @@ class StudioApiTests(unittest.TestCase):
         c = self.client.post("/api/chat", json={"message": "Where is my order CR-1001?", "role": "user"}).json()
         self.assertEqual(c["route"], "contoso-support")
         self.assertIn("CR-1001", c["answer"])
+        self.assertIn("response_time_ms", c)
+        m = self.client.post("/api/chat", json={"message": "15% of 2400"}).json()
+        self.assertIn("360", m["answer"])
+        u = self.client.post("/api/chat", json={"message": "26.2 mi to km"}).json()
+        self.assertIn("42.16 km", u["answer"])
+        q = self.client.post("/api/chat", json={"message": "Explain RAG"}).json()
+        self.assertIn("Retrieval-Augmented Generation", q["answer"])
+        n = self.client.post(
+            "/api/chat",
+            json={"message": "What is my name?", "history": [{"sender": "user", "text": "My name is Rohan"}]},
+        ).json()
+        self.assertIn("Rohan", n["answer"])
         ev = self.client.post("/api/eval", json={"include_extended": True}).json()
         self.assertTrue(ev["ci_gate_passed"])
 

@@ -17,20 +17,79 @@ const state = {
   },
 };
 
-const SUGGESTIONS = {
-  user: [
-    ["Track an order", "Where is my order CR-1001?"],
-    ["Check return eligibility", "Can I return order CR-1133?"],
-    ["Plan a short trip", "Plan a 2-day Tokyo trip with weather and $200 in yen."],
-    ["Billing support", "My payment failed twice and I was charged anyway."],
-  ],
-  developer: [
-    ["Test secret guardrail", "My password is hunter2 and API key is sk-demo1234567890."],
-    ["Test multi-agent handoff", "I want a refund for my damaged order."],
-    ["Search knowledge base", "Explain the return policy window and MCP tools."],
-    ["Query Cypher schedule", "Find Agent Harness sessions on day 1."],
-  ],
-};
+const SUGGESTIONS = [
+  ["Ask anything", "Explain RAG in simple terms"],
+  ["Track an order", "Where is my order CR-1001?"],
+  ["Math & conversions", "15% of 2400"],
+  ["Plan a trip", "Plan a 2-day Tokyo trip with weather and $200 in yen."],
+];
+
+function renderMarkdown(md) {
+  let text = esc(md || "");
+  // Fenced code blocks
+  const blocks = [];
+  text = text.replace(/```([\w-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+    const idx = blocks.length;
+    blocks.push(`<pre><code>${code.trimEnd()}</code></pre>`);
+    return `@@CODEBLOCK_${idx}@@`;
+  });
+  // Inline formatting
+  text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  text = text.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+
+  const lines = text.split("\n");
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  let inBq = false;
+  const closeLists = () => {
+    if (inUl) { out.push("</ul>"); inUl = false; }
+    if (inOl) { out.push("</ol>"); inOl = false; }
+    if (inBq) { out.push("</blockquote>"); inBq = false; }
+  };
+
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const blockMatch = line.match(/^@@CODEBLOCK_(\d+)@@$/);
+    if (blockMatch) {
+      closeLists();
+      out.push(blocks[Number(blockMatch[1])]);
+      continue;
+    }
+    if (/^>\s?/.test(line)) {
+      if (inUl || inOl) closeLists();
+      if (!inBq) { out.push("<blockquote>"); inBq = true; }
+      out.push(`<p>${line.replace(/^>\s?/, "")}</p>`);
+      continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      if (inOl || inBq) closeLists();
+      if (!inUl) { out.push("<ul>"); inUl = true; }
+      out.push(`<li>${line.replace(/^[-*]\s+/, "")}</li>`);
+      continue;
+    }
+    if (/^\d+\.\s+/.test(line)) {
+      if (inUl || inBq) closeLists();
+      if (!inOl) { out.push("<ol>"); inOl = true; }
+      out.push(`<li>${line.replace(/^\d+\.\s+/, "")}</li>`);
+      continue;
+    }
+    if (!line.trim()) {
+      closeLists();
+      continue;
+    }
+    closeLists();
+    out.push(`<p>${line}</p>`);
+  }
+  closeLists();
+  return out.join("");
+}
+
+function formatDuration(ms) {
+  if (typeof ms !== "number" || Number.isNaN(ms)) return "";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+}
 
 function esc(str) {
   return String(str ?? "")
@@ -154,25 +213,33 @@ function applyRole(role) {
   $("#appShell").classList.remove("hidden");
 
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", !isDev));
+  $$(".user-only").forEach((el) => el.classList.toggle("hidden", isDev));
   $("#roleAvatar").textContent = isDev ? "D" : "U";
   $("#roleAvatar").classList.toggle("dev", isDev);
   $("#roleName").textContent = isDev ? "Developer" : "User";
-  $("#roleDesc").textContent = isDev ? "Full studio & tools" : "Standard assistant";
+  $("#roleDesc").textContent = isDev ? "Developer studio" : "AI assistant";
   $("#topbarRole").textContent = isDev ? "Developer" : "User";
-  $("#welcomeHeading").textContent = isDev ? "Agent Harness Developer Workbench" : "How can I help you today?";
-  $("#welcomeSub").textContent = isDev
-    ? "Test live tools, guardrails, multi-agent routing, and traces right inside chat — or open any lab from the sidebar."
-    : "Ask about Contoso orders, return eligibility, trip planning, or support requests.";
 
-  renderSuggestions();
-  if (!state.activeThreadId) createNewThread();
-  switchTab("chat");
   if (!state.overview) loadOverview();
+
+  if (isDev) {
+    // Developer login: studio labs ONLY (no chatbot).
+    switchTab("overview");
+  } else {
+    // User login: ChatGPT-style chatbot ONLY.
+    if (!state.activeThreadId) createNewThread();
+    renderSuggestions();
+    switchTab("chat");
+  }
 }
 
 function switchTab(tab) {
+  // Enforce strict role separation.
+  if (state.role === "developer" && tab === "chat") tab = "overview";
+  if (state.role === "user") tab = "chat";
+
   const titles = {
-    chat: "Chat Workbench",
+    chat: "Assistant",
     overview: "Overview & Roadmap",
     race: "Harness Race (M4)",
     orchestration: "Multi-Agent Lab (M5)",
@@ -186,8 +253,9 @@ function switchTab(tab) {
 }
 
 function renderSuggestions() {
-  const items = SUGGESTIONS[state.role === "developer" ? "developer" : "user"];
-  $("#suggestionGrid").innerHTML = items
+  const grid = $("#suggestionGrid");
+  if (!grid) return;
+  grid.innerHTML = SUGGESTIONS
     .map(
       ([title, text]) => `
       <button class="suggestion" type="button" data-prompt="${esc(text)}">
@@ -260,40 +328,36 @@ function renderMessages() {
     stream.innerHTML = `
       <div class="chat-empty" id="chatEmpty">
         <img class="empty-logo" src="/web/logo.svg" alt="Agent Harness Engineering" />
-        <h2 id="welcomeHeading">${state.role === "developer" ? "Agent Harness Developer Workbench" : "How can I help you today?"}</h2>
-        <p class="muted" id="welcomeSub">${
-          state.role === "developer"
-            ? "Test live tools, guardrails, multi-agent routing, and traces right inside chat — or open any lab from the sidebar."
-            : "Ask about Contoso orders, return eligibility, trip planning, or support requests."
-        }</p>
+        <h2 id="welcomeHeading">How can I help you today?</h2>
+        <p class="muted" id="welcomeSub">Ask about anything — math, coding, AI concepts, orders, returns, trip plans, weather, or conversions.</p>
         <div class="suggestion-grid" id="suggestionGrid"></div>
       </div>`;
     renderSuggestions();
     return;
   }
 
-  const isDev = state.role === "developer";
   stream.innerHTML = thread.messages
     .map((m) => {
       if (m.sender === "user") {
         return `<div class="msg-row user"><div class="user-bubble">${esc(m.text)}</div></div>`;
       }
+      if (m.thinking) {
+        return `
+        <div class="msg-row assistant">
+          <img class="assistant-logo" src="/web/logo.svg" alt="Assistant" />
+          <div class="assistant-body">
+            <div class="typing-dots"><i></i><i></i><i></i><span>Thinking…</span></div>
+          </div>
+        </div>`;
+      }
       const chips = (m.tools_used || []).map((t) => `<span class="meta-chip">${esc(t)}</span>`).join("");
-      const devDrawer =
-        isDev && m.trace
-          ? `
-        <details class="trace-details">
-          <summary>Developer trace · route=${esc(m.route)} · tokens=${m.usage ? m.usage.total_tokens : 0} · ${m.trace.span_count} spans</summary>
-          ${renderWaterfallHtml(m.trace)}
-        </details>`
-          : "";
+      const timeChip = m.response_time_ms !== undefined ? `<span class="time-chip">⏱ ${esc(formatDuration(m.response_time_ms))}</span>` : "";
       return `
         <div class="msg-row assistant">
           <img class="assistant-logo" src="/web/logo.svg" alt="Assistant" />
           <div class="assistant-body">
-            <div class="assistant-text">${esc(m.text)}</div>
-            ${chips ? `<div class="meta-row">${chips}</div>` : ""}
-            ${devDrawer}
+            <div class="assistant-text">${renderMarkdown(m.text)}</div>
+            ${chips || timeChip ? `<div class="meta-row">${chips}${timeChip}</div>` : ""}
           </div>
         </div>`;
     })
@@ -310,29 +374,44 @@ async function submitChat() {
     createNewThread();
     thread = getActiveThread();
   }
+  const priorHistory = thread.messages
+    .filter((m) => !m.thinking)
+    .slice(-12)
+    .map((m) => ({ sender: m.sender, text: m.text }));
+
   if (!thread.messages.length) {
     thread.title = text.slice(0, 34) + (text.length > 34 ? "…" : "");
     renderHistory();
   }
   thread.messages.push({ sender: "user", text });
+  thread.messages.push({ sender: "assistant", thinking: true, text: "" });
   input.value = "";
   input.style.height = "auto";
   renderMessages();
 
   const btn = $("#sendBtn");
   btn.disabled = true;
+  const tStart = performance.now();
   try {
     const res = await apiJson("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ message: text, role: state.role || "user" }),
+      body: JSON.stringify({ message: text, history: priorHistory, live: true }),
     });
+    const clientMs = performance.now() - tStart;
+    thread.messages.pop();
     thread.messages.push({
       sender: "assistant",
-      text: res.answer || res.error || "No response.",
+      text: res.answer || res.error || "Sorry, I couldn't generate a response. Please try again.",
       tools_used: res.tools_used || [],
-      route: res.route,
-      usage: res.usage,
-      trace: res.trace,
+      response_time_ms: res.response_time_ms ?? clientMs,
+    });
+    renderMessages();
+  } catch (err) {
+    thread.messages.pop();
+    thread.messages.push({
+      sender: "assistant",
+      text: `**Connection error:** Could not reach the assistant server (\`${err.message}\`). Please make sure the server is running.`,
+      response_time_ms: performance.now() - tStart,
     });
     renderMessages();
   } finally {
