@@ -17,7 +17,12 @@
     <div class="login-card">
       <img class="login-logo" src="/web/logo.svg" alt="Agent Harness Engineering" />
       <h1>Agent Harness Engineering</h1>
-      <p class="login-sub">Sign in to access the enterprise AI agent workspace and runtime studio.</p>
+      <p class="login-sub">Enter your name and choose a workspace to continue.</p>
+      <div class="login-field">
+        <label for="loginNameInput">Full name</label>
+        <input id="loginNameInput" class="login-input" type="text" maxlength="48" placeholder="e.g. Rohan Naik" autocomplete="name" />
+        <p id="loginError" class="login-error hidden" role="alert">Please enter your name to continue.</p>
+      </div>
       <div class="login-actions">
         <button id="loginUserBtn" class="btn-green btn-lg" type="button">Login as User</button>
         <button id="loginDevBtn" class="btn-white btn-lg" type="button">Login as Developer</button>
@@ -130,6 +135,8 @@
               <span class="pill-green">100% Complete</span>
             </div>
             <div class="kpi-grid" id="overviewKpis"></div>
+            <h3 class="section-heading">User Assistant Model Tiers</h3>
+            <div class="card-grid" id="overviewModels"></div>
             <h3 class="section-heading">Architecture Pipeline</h3>
             <div class="pipeline-strip">
               <span>M1 Agent Loop</span><i>→</i>

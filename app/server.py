@@ -127,6 +127,8 @@ async def api_overview(request: Request) -> JSONResponse:
     configured, provider = live_provider_configured()
     base_url = str(request.base_url).rstrip("/")
     catalog = load_catalog()
+    from harness_lab.assistant import list_models as _list_models
+
     return JSONResponse(
         {
             "project": "Agent Harness Engineering",
@@ -135,6 +137,7 @@ async def api_overview(request: Request) -> JSONResponse:
             "provider": provider if configured else "harness-local-demo",
             "mode": f"live:{provider}" if configured else "demo",
             "modules": MODULES,
+            "assistant_models": _list_models(),
             "skills": get_skills_inventory(),
             "memory": get_memory_snapshot(),
             "mcp_tools": get_mcp_tool_catalog(),
@@ -265,11 +268,18 @@ async def api_chat(request: Request) -> JSONResponse:
         return JSONResponse({"error": "Message cannot be empty"}, status_code=400)
     history = body.get("history") if isinstance(body.get("history"), list) else []
     model = str(body.get("model") or "gslv")
+    user_name = str(body.get("user_name") or "").strip() or None
     prefer_live = bool(body.get("live", True))
 
     from harness_lab.assistant import run_assistant_chat
 
-    res = await run_assistant_chat(message, model=model, history=history, prefer_live=prefer_live)
+    res = await run_assistant_chat(
+        message,
+        model=model,
+        user_name=user_name,
+        history=history,
+        prefer_live=prefer_live,
+    )
     return JSONResponse(res)
 
 

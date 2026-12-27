@@ -139,6 +139,7 @@ class StudioApiTests(unittest.TestCase):
         ov = self.client.get("/api/overview").json()
         self.assertEqual(len(ov["modules"]), 8)
         self.assertEqual(len(ov["mcp_tools"]), 7)
+        self.assertEqual([m["id"] for m in ov["assistant_models"]], ["pslv", "gslv", "gslv-turbo"])
         card = self.client.get("/.well-known/agent-card.json").json()
         self.assertEqual(card["name"], "Agent Harness Engineering Capstone")
 
@@ -172,9 +173,9 @@ class StudioApiTests(unittest.TestCase):
         self.assertGreaterEqual(turbo["response_time_ms"], 700)
         n = self.client.post(
             "/api/chat",
-            json={"message": "What is my name?", "history": [{"sender": "user", "text": "My name is Rohan"}]},
+            json={"message": "What is my name?", "user_name": "Rohan Naik"},
         ).json()
-        self.assertIn("Rohan", n["answer"])
+        self.assertIn("Rohan Naik", n["answer"])
         ev = self.client.post("/api/eval", json={"include_extended": True}).json()
         self.assertTrue(ev["ci_gate_passed"])
 

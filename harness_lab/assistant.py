@@ -654,6 +654,7 @@ async def run_assistant_chat(
     message: str,
     *,
     model: str = "gslv",
+    user_name: str | None = None,
     history: list[dict[str, Any]] | None = None,
     prefer_live: bool = True,
 ) -> dict[str, Any]:
@@ -662,7 +663,9 @@ async def run_assistant_chat(
     model_id = normalize_model(model)
     spec = MODELS[model_id]
     hist = list(history or [])
-    user_name = _extract_user_name(hist, message)
+    provided_name = (user_name or "").strip()[:48] or None
+    extracted_name = _extract_user_name(hist, message)
+    display_name = extracted_name or provided_name
     low = message.strip().lower()
 
     recorder = TraceRecorder(f"user-chat-{model_id}")
@@ -868,7 +871,7 @@ async def run_assistant_chat(
 
     # 2i. Greetings & memory
     if re.fullmatch(r"(hi|hello|hey|hii+|yo|hola|namaste|good morning|good afternoon|good evening|sup)[!.\s]*", low):
-        greet = f"Hi **{user_name}**!" if user_name else "Hello!"
+        greet = f"Hi **{display_name}**!" if display_name else "Hello!"
         route = "conversation"
         if model_id == "pslv":
             answer = f"{greet} I'm **PSLV** (fast mode). Ask any quick question, math, or order lookup!"
@@ -883,15 +886,15 @@ async def run_assistant_chat(
         recorder.end_span(sid, f"chat:{model_id}", "workflow", t0)
         return _finish()
 
-    if any(k in low for k in ("my name is", "call me ")) and user_name:
+    if any(k in low for k in ("my name is", "call me ")) and extracted_name:
         route = "conversation"
-        answer = f"Nice to meet you, **{user_name}**! I'll remember your name in this conversation."
+        answer = f"Nice to meet you, **{extracted_name}**! I'll remember your name in this conversation."
         recorder.end_span(sid, f"chat:{model_id}", "workflow", t0)
         return _finish()
 
     if "what is my name" in low or "who am i" in low:
         route = "conversation"
-        answer = f"Your name is **{user_name}**!" if user_name else "You haven't told me your name yet — say *\"My name is ...\"*!"
+        answer = f"Your name is **{display_name}**!" if display_name else "You haven't told me your name yet — say *\"My name is ...\"*!"
         recorder.end_span(sid, f"chat:{model_id}", "workflow", t0)
         return _finish()
 
@@ -909,7 +912,7 @@ async def run_assistant_chat(
 
     if any(k in low for k in ("thank you", "thanks", "thx", "awesome", "great job")):
         route = "conversation"
-        answer = f"You're welcome{f', **{user_name}**' if user_name else ''}! Ask anytime."
+        answer = f"You're welcome{f', **{display_name}**' if display_name else ''}! Ask anytime."
         recorder.end_span(sid, f"chat:{model_id}", "workflow", t0)
         return _finish()
 

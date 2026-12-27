@@ -3,6 +3,7 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 const state = {
   role: localStorage.getItem("ahe_role") || null, // "user" | "developer" | null
+  userName: localStorage.getItem("ahe_user_name") || "",
   model: localStorage.getItem("ahe_model") || "gslv", // "pslv" | "gslv" | "gslv-turbo"
   models: [
     { id: "pslv", label: "PSLV", tier: "Low · Fast", description: "Quick, concise answers for simple questions and lookups." },
@@ -259,15 +260,44 @@ function initAntigravityDots() {
   requestAnimationFrame(frame);
 }
 
+function getInitials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function handleLogin(role) {
+  const input = $("#loginNameInput");
+  const err = $("#loginError");
+  const name = (input?.value || "").trim().replace(/\s+/g, " ");
+  if (!name) {
+    err?.classList.remove("hidden");
+    input?.focus();
+    return;
+  }
+  err?.classList.add("hidden");
+  applyRole(role, name);
+}
+
 /* ================= ROLE & NAVIGATION ================= */
-function applyRole(role) {
+function applyRole(role, nameOverride) {
   state.role = role;
   if (!role) {
     localStorage.removeItem("ahe_role");
+    localStorage.removeItem("ahe_user_name");
+    state.userName = "";
+    if ($("#loginNameInput")) $("#loginNameInput").value = "";
+    $("#loginError")?.classList.add("hidden");
     $("#loginScreen").classList.remove("hidden");
     $("#appShell").classList.add("hidden");
     return;
   }
+  if (typeof nameOverride === "string" && nameOverride.trim()) {
+    state.userName = nameOverride.trim();
+    localStorage.setItem("ahe_user_name", state.userName);
+  }
+  const displayName = state.userName || (role === "developer" ? "Developer" : "User");
   localStorage.setItem("ahe_role", role);
   const isDev = role === "developer";
   $("#loginScreen").classList.add("hidden");
@@ -275,11 +305,11 @@ function applyRole(role) {
 
   $$(".dev-only").forEach((el) => el.classList.toggle("hidden", !isDev));
   $$(".user-only").forEach((el) => el.classList.toggle("hidden", isDev));
-  $("#roleAvatar").textContent = isDev ? "D" : "U";
+  $("#roleAvatar").textContent = getInitials(displayName);
   $("#roleAvatar").classList.toggle("dev", isDev);
-  $("#roleName").textContent = isDev ? "Developer" : "User";
-  $("#roleDesc").textContent = isDev ? "Developer studio" : "AI assistant";
-  $("#topbarRole").textContent = isDev ? "Developer" : "User";
+  $("#roleName").textContent = displayName;
+  $("#roleDesc").textContent = isDev ? "Developer Studio" : "User Account";
+  $("#topbarRole").textContent = isDev ? `${displayName} · Dev` : displayName;
 
   if (!state.overview) loadOverview();
   renderModelPicker();
@@ -290,7 +320,7 @@ function applyRole(role) {
   } else {
     // User login: ChatGPT-style chatbot ONLY.
     if (!state.activeThreadId) createNewThread();
-    renderSuggestions();
+    renderMessages();
     switchTab("chat");
   }
 }
@@ -387,11 +417,12 @@ function renderMessages() {
   const thread = getActiveThread();
   const stream = $("#chatStream");
   if (!thread || !thread.messages.length) {
+    const firstName = state.userName ? state.userName.split(/\s+/)[0] : "";
     stream.innerHTML = `
       <div class="chat-empty" id="chatEmpty">
         <img class="empty-logo" src="/web/logo.svg" alt="Agent Harness Engineering" />
-        <h2 id="welcomeHeading">How can I help you today?</h2>
-        <p class="muted" id="welcomeSub">Ask about anything — math, coding, AI concepts, orders, returns, trip plans, weather, or conversions.</p>
+        <h2 id="welcomeHeading">${firstName ? `Hi ${esc(firstName)}, how can I help you today?` : "How can I help you today?"}</h2>
+        <p class="muted" id="welcomeSub">Choose <strong>PSLV</strong> (fast), <strong>GSLV</strong> (math/DSA/CS), or <strong>GSLV Turbo</strong> (deep reasoning) from the top bar.</p>
         <div class="suggestion-grid" id="suggestionGrid"></div>
       </div>`;
     renderSuggestions();
@@ -460,7 +491,13 @@ async function submitChat() {
   try {
     const res = await apiJson("/api/chat", {
       method: "POST",
-      body: JSON.stringify({ message: text, model: state.model, history: priorHistory, live: true }),
+      body: JSON.stringify({
+        message: text,
+        model: state.model,
+        user_name: state.userName || undefined,
+        history: priorHistory,
+        live: true,
+      }),
     });
     const clientMs = performance.now() - tStart;
     thread.messages.pop();
@@ -499,14 +536,30 @@ async function loadOverview() {
 
   $("#overviewKpis").innerHTML = [
     ["Modules", `${data.modules.length} / ${data.modules.length}`, "green"],
+    ["Assistant Models", (data.assistant_models || []).length || 3, "green"],
     ["MCP Tools", data.mcp_tools.length, ""],
     ["Skills", data.skills.length, ""],
     ["Memory Entries", data.memory.length, ""],
-    ["Contoso Orders", data.catalog_orders_count, ""],
     ["A2A Skills", data.a2a_card.skills.length, ""],
   ]
     .map(([lbl, val, cls]) => `<div class="kpi ${cls}"><div class="lbl">${lbl}</div><div class="val">${val}</div></div>`)
     .join("");
+
+  if ($("#overviewModels")) {
+    const models = data.assistant_models || state.models;
+    $("#overviewModels").innerHTML = models
+      .map(
+        (m) => `
+        <div class="card" style="margin-bottom:0">
+          <div class="mod-top">
+            <span class="mod-id">${esc(m.label)}</span>
+            <span class="status-tag pass">${esc(m.tier)}</span>
+          </div>
+          <p class="muted small">${esc(m.description)}</p>
+        </div>`
+      )
+      .join("");
+  }
 
   $("#moduleGrid").innerHTML = data.modules
     .map(
@@ -721,10 +774,17 @@ async function runTool() {
 }
 
 /* ================= EVENT BINDINGS ================= */
-$("#loginUserBtn").addEventListener("click", () => applyRole("user"));
-$("#loginDevBtn").addEventListener("click", () => applyRole("developer"));
+$("#loginUserBtn").addEventListener("click", () => handleLogin("user"));
+$("#loginDevBtn").addEventListener("click", () => handleLogin("developer"));
+$("#loginNameInput")?.addEventListener("input", () => $("#loginError")?.classList.add("hidden"));
+$("#loginNameInput")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    handleLogin("user");
+  }
+});
 $("#signOutBtn").addEventListener("click", () => applyRole(null));
-$("#switchRoleBtn").addEventListener("click", () => applyRole(state.role === "developer" ? "user" : "developer"));
+$("#switchRoleBtn").addEventListener("click", () => applyRole(state.role === "developer" ? "user" : "developer", state.userName));
 $("#sidebarToggle").addEventListener("click", () => $("#sidebar").classList.toggle("collapsed"));
 $("#newChatBtn").addEventListener("click", createNewThread);
 
@@ -797,6 +857,8 @@ document.addEventListener("click", (e) => {
 
 initAntigravityDots();
 loadModels();
-if (state.role) {
-  applyRole(state.role);
+if (state.role && state.userName) {
+  applyRole(state.role, state.userName);
+} else if (state.role) {
+  applyRole(null);
 }
