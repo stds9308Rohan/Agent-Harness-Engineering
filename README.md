@@ -10,11 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://agent-harness-studio.onrender.com"><strong>🚀 Live Production Studio</strong></a> ·
-  <a href="http://127.0.0.1:8000"><strong>Local Studio (localhost:8000)</strong></a> ·
-  <a href="http://127.0.0.1:8000/.well-known/agent-card.json">A2A Agent Card</a> ·
-  <a href="http://127.0.0.1:8000/health">Health Check</a> ·
-  <a href="docs/hosting.md">Hosting Guide</a>
+  <a href="https://agent-harness-studio.onrender.com"><strong>🚀 OPEN LIVE STUDIO</strong></a>
 </p>
 
 ---
@@ -23,16 +19,9 @@ A complete, end-to-end engineering project built on the **Microsoft Agent Framew
 
 **Project status:** Complete (70%) · All 8 modules + white & dark green themed, MCP server, A2A endpoint, CI eval gate, and Docker deployment ready.
 
-## Links
+## Live Demo
 
-| Resource | URL |
-|---|---|
-| **🚀 Live Production Studio** | https://agent-harness-studio.onrender.com |
-| **Production Health Check** | https://agent-harness-studio.onrender.com/health |
-| **Production A2A Agent Card** | https://agent-harness-studio.onrender.com/.well-known/agent-card.json |
-| **A2A JSON-RPC Endpoint (production)** | `POST https://agent-harness-studio.onrender.com/a2a` |
-| **Local Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
-| **GitHub Repository** | https://github.com/stds9308Rohan/Agent-Harness-Engineering |
+**🚀 Production Studio:** https://agent-harness-studio.onrender.com
 ---
 
 ## Core Modules (M1 – M8)
