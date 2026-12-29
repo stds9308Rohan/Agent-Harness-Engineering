@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://agent-harness-studio.onrender.com"><strong>🚀 Live Production Studio</strong></a> ·
   <a href="http://127.0.0.1:8000"><strong>Local Studio (localhost:8000)</strong></a> ·
   <a href="http://127.0.0.1:8000/.well-known/agent-card.json">A2A Agent Card</a> ·
   <a href="http://127.0.0.1:8000/health">Health Check</a> ·
@@ -25,6 +26,21 @@ A complete, end-to-end engineering project built on the **Microsoft Agent Framew
 ## Links
 
 | Resource | URL |
+|---|---|
+| **🚀 Live Production Studio** | https://agent-harness-studio.onrender.com |
+| **Production Health Check** | https://agent-harness-studio.onrender.com/health |
+| **Production A2A Agent Card** | https://agent-harness-studio.onrender.com/.well-known/agent-card.json |
+| **Local Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
+| **Local Health Endpoint** | http://127.0.0.1:8000/health |
+| **Local A2A Agent Card** | http://127.0.0.1:8000/.well-known/agent-card.json |
+| **A2A JSON-RPC Endpoint (local)** | `POST http://127.0.0.1:8000/a2a` |
+| **GitHub Repository** | https://github.com/stds9308Rohan/Agent-Harness-Engineering |
+
+<!-- Previous local-only link table replaced by production + local endpoints. -->
+
+<!-- Links -->
+
+<!--
 |---|---|
 | **Interactive Localhost Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
 | **Health Endpoint** | http://127.0.0.1:8000/health |
