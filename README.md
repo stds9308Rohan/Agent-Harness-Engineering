@@ -30,24 +30,9 @@ A complete, end-to-end engineering project built on the **Microsoft Agent Framew
 | **🚀 Live Production Studio** | https://agent-harness-studio.onrender.com |
 | **Production Health Check** | https://agent-harness-studio.onrender.com/health |
 | **Production A2A Agent Card** | https://agent-harness-studio.onrender.com/.well-known/agent-card.json |
+| **A2A JSON-RPC Endpoint (production)** | `POST https://agent-harness-studio.onrender.com/a2a` |
 | **Local Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
-| **Local Health Endpoint** | http://127.0.0.1:8000/health |
-| **Local A2A Agent Card** | http://127.0.0.1:8000/.well-known/agent-card.json |
-| **A2A JSON-RPC Endpoint (local)** | `POST http://127.0.0.1:8000/a2a` |
 | **GitHub Repository** | https://github.com/stds9308Rohan/Agent-Harness-Engineering |
-
-<!-- Previous local-only link table replaced by production + local endpoints. -->
-
-<!-- Links -->
-
-<!--
-|---|---|
-| **Interactive Localhost Studio** | http://127.0.0.1:8000 *(run `python -m app.server`)* |
-| **Health Endpoint** | http://127.0.0.1:8000/health |
-| **A2A Agent Card** | http://127.0.0.1:8000/.well-known/agent-card.json |
-| **A2A JSON-RPC Endpoint** | `POST http://127.0.0.1:8000/a2a` |
-| **GitHub Repository** | https://github.com/stds9308Rohan/Agent-Harness-Engineering |
-
 ---
 
 ## Core Modules (M1 – M8)
